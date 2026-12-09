@@ -39,11 +39,13 @@ function personCard(ctx, n) {
   const kind = k ? ctx.data.lineageInfo(n.lineage) : null;
   const acts = [actBtn(ctx, "talk", n.id, "Talk", { cls: "sm", icon: "talk", why: false, show: true }),
     actBtn(ctx, "court", n.id, "Ask out", { cls: "sm ghost", icon: "hearts", show: false }),
-    // abilities sit as small icon buttons so a card stays one row; the name and cost are on hover
-    ...knownAbilities(ctx).filter((a) => a.target === "npc").map((a) => { const c = abilityInfo(ctx, a).cost; return actBtn(ctx, "ability", `${a.id}|${n.id}`, "", { cls: "sm ghost sq abl", icon: a.icon, show: false, title: `${a.n}${c ? ` (${c})` : ""}` }); }),
     actBtn(ctx, "hunt", n.id, "Attack", { cls: "sm ghost danger", icon: "crossed-swords", show: false })].join("");
+  // your origin's abilities on this person: small icon buttons in the card's corner, so the verbs stay one row.
+  // The name and cost are on hover.
+  const ab = knownAbilities(ctx).filter((a) => a.target === "npc");
+  const abl = ab.map((a) => { const c = abilityInfo(ctx, a).cost; return actBtn(ctx, "ability", `${a.id}|${n.id}`, "", { cls: "sm ghost sq abl", icon: a.icon, show: false, title: `${a.n}${c ? ` (${c})` : ""}` }); }).join("");
   const bond = ctx.S.player.bonds?.[n.id], made = n.sire === "you";
-  return `<li class="pcard">${npcPortrait(n)}<div class="pinfo">
+  return `<li class="pcard${abl ? " hasabl" : ""}"${abl ? ` style="--abl:${ab.length}"` : ""}>${abl ? `<div class="pabl">${abl}</div>` : ""}${npcPortrait(n)}<div class="pinfo">
     <div class="pname"><b>${esc(n.name)}</b>${k ? attChip(n) : ""}${rw ? `<span class="chip">${esc(rw)}</span>` : ""}${bond ? `<span class="chip good">${esc(BOND_TYPES[bond.t]?.n || bond.t)}</span>` : ""}${made ? `<span class="chip good">Yours</span>` : ""}</div>
     <div class="psubl">${k ? `${esc(kind.n)} ${esc(kind.kindN.replace(/^The /, "").toLowerCase())}` : "A stranger"}${n.age ? `, ${n.age}` : ""}${k && n.fac ? " · " + facChip(ctx, n.fac) : ""}</div>
     <div class="nverbs">${acts}</div></div></li>`;
