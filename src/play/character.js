@@ -84,6 +84,10 @@ export function createCharacter(ctx, opts) {
     mast: {}, lore: {}, party: [], dead: null, lost: 0,
     stats: { kills: 0, feeds: 0, fights: 0, wins: 0, eruptions: 0, deeds: 0 },
     seen: {}, journal: [], flags: {}, look: opts.look || null,
+    // M4 systems
+    rk: { kind: 0, hunter: 0 }, facJoined: null, facWork: 0, heat: 0,
+    edu: bg.edu ?? 1, eduProg: 0, job: null, cases: {}, board: [], havens: {}, car: null,
+    beyond: null, threatLore: {}, arcs: {}, spouse: null, children: [], gen: opts.gen || 1,
   };
   for (const k in bg.skills || {}) p.skills[k] = (p.skills[k] || 0) + bg.skills[k];
   for (const f of bg.flags || []) p.flags[f] = true;
@@ -133,6 +137,9 @@ function sources(ctx) {
   const { data } = ctx;
   const p = P(ctx);
   const out = [data.TRAITS[p.fate], ...p.traits.map((t) => data.TRAITS[t])];
+  // ranks: kind, faction, bounty ladder
+  out.push(data.KIND_RANKS[p.kind]?.[p.rk.kind]?.[3], data.HUNTER_RANKS[p.rk.hunter]?.[3]);
+  if (p.fac) out.push(data.FACTION_RANK_BONUS[p.rank]);
   for (const slot of ["weapon", "armor", "charm"]) {
     const it = data.ITEMS[p.eq[slot]];
     if (it) out.push({ mods: it.mods, def: it.def, resist: it.resist, flags: it.flags });
@@ -273,6 +280,8 @@ export function allStanding(ctx) {
 /** record a deed with a faction; friends and enemies of that faction react (unless spread:false) */
 export function deed(ctx, f, v, text, opts = {}) {
   if (!F(ctx, f) || !v) return;
+  const me = P(ctx);
+  if (me && f === me.fac && v > 0) me.facWork = (me.facWork || 0) + 1;
   const L = ledger(ctx, f);
   L.v = clamp(L.v + v, -100, 100);
   L.deeds.push({ day: today(ctx), v, text });
@@ -286,6 +295,25 @@ export function deed(ctx, f, v, text, opts = {}) {
 }
 export const standingWord = (v) => (v >= 60 ? "Trusted" : v >= 25 ? "Friendly" : v > -25 ? "Neutral" : v > -60 ? "Hostile" : "Hunted");
 
+/** join a faction (the one way in: actions, storylets and arcs all call this) */
+export function joinFaction(ctx, f) {
+  const p = P(ctx);
+  p.fac = f; p.rank = 0; p.facJoined = today(ctx); p.facWork = 0;
+  invalidateMods(ctx);
+  journal(ctx, `You are one of ${facName(ctx, f)} now.`, "good");
+  ctx.bus.emit("joined", f);
+}
+export function leaveFaction(ctx, why = "You walk away") {
+  const p = P(ctx); if (!p.fac) return;
+  const f = p.fac;
+  deed(ctx, f, -20 - p.rank * 10, why);
+  p.fac = null; p.rank = 0; p.facJoined = null; p.facWork = 0;
+  invalidateMods(ctx);
+  journal(ctx, `You are no longer one of ${facName(ctx, f)}.`, "warn");
+}
+/** count something the player has done (ranks and storylets read these) */
+export function tally(ctx, k, n = 1) { const p = P(ctx); p.stats[k] = (p.stats[k] || 0) + n; return p.stats[k]; }
+
 // ---------------- NPC memory ----------------
 export function remember(ctx, n, v, note) {
   if (!n) return;
@@ -294,7 +322,10 @@ export function remember(ctx, n, v, note) {
   m.last = today(ctx);
   if (note) { m.notes.push({ day: today(ctx), t: note }); if (m.notes.length > 5) m.notes.shift(); }
   const e = relOf(ctx, "you", n.id);
-  if (m.v >= 45 && (!e || e.t === "rival" || e.t === "grudge")) relate(ctx, "you", n.id, "friend", m.v);
+  if (m.v >= 45 && (!e || e.t === "rival" || e.t === "grudge")) {
+    relate(ctx, "you", n.id, "friend", m.v);
+    if (P(ctx).kind === "fae") tally(ctx, "favors"); // the fae keep count of who owes them
+  }
   else if (m.v <= -45 && (!e || !["kin"].includes(e.t))) relate(ctx, "you", n.id, "grudge", -m.v);
 }
 export const opinion = (n) => n?.mem?.player?.v ?? 0;

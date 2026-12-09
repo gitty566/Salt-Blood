@@ -115,15 +115,21 @@ export function huntThreat(ctx, op, atk) {
   return false;
 }
 
-function defeat(ctx, th, op) {
+function defeat(ctx, th, op) { return endThreat(ctx, th, { fac: op.fac, crew: op.crew }); }
+
+/** a threat's boss is destroyed (by a faction's hunt, or by the player: by = "you") */
+export function endThreat(ctx, th, { fac = null, crew = [], by = null } = {}) {
   const T = ctx.data.THREATS[th.id];
   th.active = false; th.defeated++; th.stage = 0; th.sleepUntil = today(ctx) + ctx.rng.int(200, 500);
   for (const m of minionsOf(ctx, th)) killNPC(ctx, m, `fell when ${T.boss} was destroyed`, null, { vis: 0.2 });
   lowerStrain(ctx, th.lair, 15);
-  const fac = F(ctx, op.fac);
-  fac.morale = clamp(fac.morale + 20, 0, 100);
-  fac.res.lore = clamp(fac.res.lore + 10, 0, 100);
-  record(ctx, { t: "threat_end", city: th.city, d: th.lair, facs: [op.fac], npcs: op.crew, text: `${T.boss} is destroyed. ${facName(ctx, op.fac)} ended ${T.n}, for now.`, vis: 1, major: true, data: { threat: th.id } });
+  if (fac) {
+    const F_ = F(ctx, fac);
+    F_.morale = clamp(F_.morale + 20, 0, 100);
+    F_.res.lore = clamp(F_.res.lore + 10, 0, 100);
+  }
+  const who = by === "you" ? ctx.S.player?.name || "A stranger" : facName(ctx, fac);
+  record(ctx, { t: "threat_end", city: th.city, d: th.lair, facs: fac ? [fac] : [], npcs: crew, text: `${T.boss} is destroyed. ${who} ended ${T.n}, for now.`, vis: 1, major: true, data: { threat: th.id } });
   return true;
 }
 

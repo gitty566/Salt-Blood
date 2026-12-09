@@ -27,8 +27,17 @@ export function botStep(ctx) {
   if (p.m.pressure > 65) a = ctx.rng.pick(pick("relief"));
   if (!a && p.hp < maxHP(ctx) * 0.4) a = pick("rest")[0] || av.find((x) => x.id === "go" && x.arg === p.home);
   if (!a && ctx.S.time.slot >= 4 && p.loc === p.home) a = pick("rest")[0];
+  // a case worth working: head to where it happened
+  if (!a && !p.beyond && ctx.rng.chance(0.5)) {
+    const c = Object.values(p.cases).find((x) => !x.closed && x.city === p.city && x.clues < 3 && !p.loc.startsWith(`${x.d}/`));
+    if (c) a = av.find((x) => x.id === "go" && x.arg.startsWith(`${c.d}/`));
+  }
   if (!a) {
-    const weights = { go: 3, listen: 2, patrol: 2, talk: 2, work: 1.5, train: 0.6, study: 0.6, joinop: 1.5, warnop: 0.4, sabotage: 0.4, relief: 0.5, wait: 0.3, joinfaction: 2, hunt: 0.05, travel: 0.05, rest: 0.3 };
+    const weights = {
+      go: 3, listen: 2, patrol: 2, talk: 2, work: 1.5, train: 0.6, study: 0.6, joinop: 1.5, warnop: 0.4, sabotage: 0.4, relief: 0.5, wait: 0.3, joinfaction: 2, hunt: 0.05, travel: 0.05, rest: 0.3,
+      investigate: 2.5, solve: 2, takebounty: 1, track: 0.6, crime: 1, apply: 0.8, class: 0.3, court: 0.3, child: 0.3, buy: 0.15, sell: 0.1, craft: 0.2,
+      buyhaven: 0.2, upgrade: 0.3, movein: 0.1, buycar: 0.4, carup: 0.2, enter: 0.15, explore: 2, zone: 0.6, special: 1.5, leave: 0.5, confront: 3,
+    };
     a = ctx.rng.wpick(av.filter((x) => weights[x.id]).map((x) => [x, weights[x.id] / Math.max(1, pick(x.id).length ** 0.5)]));
   }
   if (!a) a = { id: "wait" };

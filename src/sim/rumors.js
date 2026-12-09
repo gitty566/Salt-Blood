@@ -27,6 +27,7 @@ export function onEvent(ctx, e) {
     id: nextId(ctx.S, "r"), day: today(ctx), city: e.city, d: e.d || null, ev: e.id, t: e.t,
     text, rel: Math.round(rel * 100) / 100, true: text === e.text, heat: e.major ? 30 : 12,
     facs: e.facs || [], npcs: e.npcs || [], major: !!e.major,
+    data: e.data?.culprit || e.data?.threat ? { culprit: e.data.culprit || null, threat: e.data.threat || null, kind: e.data.kind || null } : null,
   };
   ctx.S.world.rumors.push(r);
   if (ctx.S.world.rumors.length > MAX_RUMORS) ctx.S.world.rumors.splice(0, ctx.S.world.rumors.length - MAX_RUMORS);

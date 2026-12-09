@@ -6,11 +6,20 @@ import { registerPlayFx } from "./effects.js";
 import { createCharacter } from "./character.js";
 import { playerDay } from "./meters.js";
 import { onOpEnd } from "./actions.js";
+import { registerRanks } from "./ranks.js";
+import { registerCases } from "./cases.js";
+import { registerBounties, postBounties } from "./bounties.js";
+import { registerCrime } from "./crime.js";
+import { registerLife } from "./life.js";
+import { registerEconomy } from "./economy.js";
+import { registerBeyond } from "./beyond.js";
+import { registerHunt } from "./hunt.js";
 
 export function registerPlay(ctx) {
   registerPlayFx();
   ctx.bus.on("day", () => playerDay(ctx), 70);
   ctx.bus.on("opEnd", (op, ok, aborted) => onOpEnd(ctx, op, ok, aborted), 50);
+  for (const reg of [registerRanks, registerCases, registerBounties, registerCrime, registerLife, registerEconomy, registerBeyond, registerHunt]) reg(ctx);
   ctx.bus.emit("load");
   return ctx;
 }
@@ -21,6 +30,7 @@ export function newGame(seed, charOpts, { warmup = 14 } = {}) {
   if (warmup) advanceTime(ctx, warmup * 5); // history happens before you arrive
   registerPlay(ctx);
   createCharacter(ctx, charOpts);
+  postBounties(ctx);
   return ctx;
 }
 

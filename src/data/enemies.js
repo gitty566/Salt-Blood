@@ -15,6 +15,8 @@ export const ENEMIES = {
   thug: E("Thug", "thug", 1, 34, 7, 1, 5, "phys", ["human"], { cash: 40 }),
   street_soldier: E("Street Soldier", "pistol-gun", 3, 50, 11, 3, 6, "phys", ["human"], { cash: 70, abil: [{ n: "Spray and Pray", pow: 1.4 }] }),
   hunter: E("Hunter", "cowboy-hat", 3, 55, 12, 3, 7, "smart", ["human"], { abil: [{ n: "Silver Rounds", pow: 1.5 }, { n: "Net", stun: 1 }] }),
+  officer: E("Police Officer", "police-officer-head", 3, 52, 10, 4, 6, "phys", ["human"], { cash: 20, abil: [{ n: "Taser", stun: 1 }] }),
+  tactical: E("Tactical Unit", "riot-shield", 6, 85, 15, 8, 6, "phys", ["human"], { cash: 30, pack: [2, 3], abil: [{ n: "Breach and Clear", pow: 1.5 }] }),
   scholar: E("Lantern Scholar", "open-book", 2, 38, 9, 1, 5, "phys", ["human"], { abil: [{ n: "Binding Words", stun: 1 }] }),
   agent: E("Meridian Agent", "spy", 4, 62, 13, 5, 7, "phys", ["human"], { resist: { magic: 0.6, psychic: 0.6 }, abil: [{ n: "Null Field", pow: 0.8, fx: { weaken: 2 } }] }),
   marked: E("Marked", "sun-radiation", 6, 90, 17, 5, 10, "holy", ["human"], { abil: [{ n: "The Calling", pow: 1.7 }] }),

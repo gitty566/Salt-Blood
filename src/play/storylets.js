@@ -30,6 +30,8 @@ const S_ = (ctx) => ctx.S.story;
 function castNPC(ctx, r, scope, taken) {
   const p = P(ctx), h = here(ctx);
   let pool;
+  // an arc's recurring character: the same person across every stage
+  if (r.arcNpc) { const t = N(ctx, p.arcs[r.arcNpc]?.npc); return t && (r.status === "any" ? alive(t) : active(t)) && !taken.has(t.id) ? t : null; }
   if (r.goalTargetOf) { const src = N(ctx, scope[r.goalTargetOf]); const t = src?.goal?.target && N(ctx, src.goal.target); return t && active(t) && !taken.has(t.id) ? t : null; }
   if (r.focus) pool = ctx.S.focus && N(ctx, ctx.S.focus) ? [N(ctx, ctx.S.focus)] : [];
   else if (r.where === "here") pool = presentAt(ctx, p.loc, ctx.S.time.slot);
@@ -41,7 +43,7 @@ function castNPC(ctx, r, scope, taken) {
     if (r.inParty ? !p.party.includes(n.id) : p.party.includes(n.id)) return false;
     if (r.status !== "any" && !active(n)) return false;
     if (fac && !fac.includes(n.fac)) return false;
-    if (r.notFac && [].concat(r.notFac).includes(n.fac)) return false;
+    if (r.notFac && [].concat(r.notFac).map((f) => (f[0] === "$" ? scope[f.slice(1)] : f)).includes(n.fac)) return false;
     if (r.noFac && n.fac) return false;
     if (r.kind && !r.kind.includes(n.kind)) return false;
     if (r.notKind && r.notKind.includes(n.kind)) return false;

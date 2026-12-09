@@ -8,12 +8,22 @@ import { rumorsIn } from "../sim/rumors.js";
 import { lowerStrain } from "../sim/veil.js";
 import { advanceTime } from "../sim/world.js";
 import {
-  P, kit, here, stat, skill, check, maxHP, heal, meter, money, gainXP, deed, remember, journal, standing, opinion, take, equip, has,
+  P, kit, here, stat, skill, check, maxHP, heal, meter, money, gainXP, deed, remember, journal, standing, opinion, take, equip, has, joinFaction, tally,
 } from "./character.js";
 import { invalidateMods as invalidate } from "../core/mods.js";
 import { relieve, erupt } from "./meters.js";
 import { startCombat } from "./combat.js";
 import { maybeStorylet } from "./storylets.js";
+import { maybeOpenCase, investigateAvail, investigate, solveAvail, solve, openCases, caseGuesses } from "./cases.js";
+import { board, takeAvail, takeBounty, trackAvail, track } from "./bounties.js";
+import { crimeAvail, crimeJob } from "./crime.js";
+import { jobsHere, applyAvail, apply, workShift, classAvail, takeClass, courtAvail, court, childAvail, haveChild } from "./life.js";
+import {
+  shopHere, buyAvail, buy, sellAvail, sell, craftAvail, craft, buyHavenAvail, buyHaven, upgradeAvail, upgradeHaven, moveInAvail, moveIn,
+  canSleepHere, restBonus, buyCarAvail, buyCar, carUpgradeAvail, upgradeCar, travelCost, travelSlots,
+} from "./economy.js";
+import { enterAvail, enter, explore, moveAvail, moveZone, specialAvail, special, specialName, leave, zoneOf } from "./beyond.js";
+import { confrontAvail, confront } from "./hunt.js";
 
 const near = (ctx, loc) => presentAt(ctx, loc, ctx.S.time.slot).filter((n) => !P(ctx).party.includes(n.id));
 const usesHere = (ctx, list) => list.includes(here(ctx).place.use);
@@ -26,10 +36,10 @@ export const ACTIONS = {
     run: (ctx, loc) => { P(ctx).loc = loc; noticeOps(ctx); return { text: `You go to ${here(ctx).place.n}, ${here(ctx).d.n}.` }; },
   },
   travel: {
-    n: "Travel to another city", slots: 5, cost: 60, trigger: "arrive", chance: 0.5,
-    avail: (ctx, city) => (ctx.data.CITIES[city] && city !== P(ctx).city ? (P(ctx).money >= 60 || "The trip costs $60.") : "Pick another city."),
+    n: "Travel to another city", slots: (ctx) => travelSlots(ctx), trigger: "arrive", chance: 0.5,
+    avail: (ctx, city) => (ctx.data.CITIES[city] && city !== P(ctx).city ? (P(ctx).money >= travelCost(ctx) || `The trip costs $${travelCost(ctx)}.`) : "Pick another city."),
     run: (ctx, city) => {
-      const p = P(ctx); money(ctx, -60);
+      const p = P(ctx); money(ctx, -travelCost(ctx));
       p.city = city;
       if (p.home.startsWith(`${city}.`)) p.loc = p.home;
       else {
@@ -38,19 +48,22 @@ export const ACTIONS = {
       }
       p.party = p.party.filter((id) => N(ctx, id)?.city === city || ctx.rng.chance(0.7));
       for (const id of p.party) { const n = N(ctx, id); if (n) n.city = city; }
-      return { text: `A long day on the road. You reach ${ctx.data.CITIES[city].n}.` };
+      return { text: `${p.car ? "Hours behind the wheel" : "A long day on the bus"}. You reach ${ctx.data.CITIES[city].n}.` };
     },
   },
   rest: {
     n: "Sleep", slots: (ctx) => SLOTS_PER_DAY - ctx.S.time.slot, trigger: "rest", chance: 0.2,
-    avail: (ctx) => P(ctx).loc === P(ctx).home || "You can only really sleep at home.",
-    run: (ctx) => { heal(ctx, maxHP(ctx) * 0.4); meter(ctx, "power", 10); return { text: "You sleep." }; },
+    avail: (ctx) => canSleepHere(ctx) || "You can only really sleep at home, or a haven of your own.",
+    run: (ctx) => { heal(ctx, maxHP(ctx) * (0.4 + restBonus(ctx))); meter(ctx, "power", 10); return { text: "You sleep." }; },
   },
   wait: { n: "Wait", slots: 1, trigger: "ambient", chance: 0.15, avail: () => true, run: () => ({ text: "Time passes." }) },
   work: {
     n: "Work a shift", slots: 2, trigger: "work", chance: 0.3,
-    avail: (ctx) => usesHere(ctx, ["work"]) || "There's no work here.",
-    run: (ctx) => { const pay = money(ctx, 30 + P(ctx).lvl * 6 + skill(ctx, "streetwise") * 4 + Math.round(here(ctx).d.pros / 5)); gainXP(ctx, 6); return { text: `A long shift. +$${pay}.` }; },
+    avail: (ctx) => (P(ctx).job?.place === P(ctx).loc || usesHere(ctx, ["work"])) || "There's no work here.",
+    run: (ctx) => {
+      if (P(ctx).job?.place === P(ctx).loc) return workShift(ctx);
+      const pay = money(ctx, 30 + P(ctx).lvl * 6 + skill(ctx, "streetwise") * 4 + Math.round(here(ctx).d.pros / 5)); gainXP(ctx, 6); return { text: `Odd jobs, cash in hand. +$${pay}.` };
+    },
   },
   train: {
     n: "Train", slots: 2,
@@ -65,7 +78,9 @@ export const ACTIONS = {
     n: "Study", slots: 2,
     avail: (ctx, k) => (ctx.data.SKILLS[k] ? (usesHere(ctx, ["sacred", "public", "home", "work"]) || "This isn't the place for it.") : "Study what?"),
     run: (ctx, k) => {
-      const p = P(ctx); p.study ||= {}; p.study[k] = (p.study[k] || 0) + 1; gainXP(ctx, 8);
+      const p = P(ctx); p.study ||= {};
+      const fast = (p.havens[p.loc]?.upg.library ? 1 : 0) + (p.job && ctx.data.JOBS[p.job.id].perk.xp && p.job.place === p.loc ? 1 : 0);
+      p.study[k] = (p.study[k] || 0) + 1 + fast; gainXP(ctx, 8);
       if ((p.skills[k] || 0) < 5 && p.study[k] >= 3 * ((p.skills[k] || 0) + 1)) { p.study[k] = 0; p.skills[k] = (p.skills[k] || 0) + 1; return { text: `Your ${ctx.data.SKILLS[k].n} improves to ${p.skills[k]}.` }; }
       return { text: "Hours of reading. Some of it sticks." };
     },
@@ -76,13 +91,15 @@ export const ACTIONS = {
     run: (ctx) => {
       const p = P(ctx); p.heard ||= [];
       const fresh = rumorsIn(ctx, p.city).filter((r) => !p.heard.includes(r.id));
-      const got = fresh.slice(0, 1 + (check(ctx, { stat: "cha", skill: "streetwise", dc: 11 }).ok ? 2 : 0));
+      const extra = p.job && p.job.place === p.loc ? ctx.data.JOBS[p.job.id].perk.rumors || 0 : 0;
+      const got = fresh.slice(0, 1 + extra + (check(ctx, { stat: "cha", skill: "streetwise", dc: 11 }).ok ? 2 : 0));
       p.heard.push(...got.map((r) => r.id));
       if (p.heard.length > 200) p.heard.splice(0, p.heard.length - 200);
       const ops = Object.values(ctx.S.world.ops).filter((o) => o.city === p.city && !p.knownOps?.includes(o.id));
       const op = ctx.rng.chance(0.35) ? ctx.rng.pick(ops) : null;
       if (op) learnOp(ctx, op);
       const lines = got.map((r) => `"${r.text}"${r.rel < 0.5 ? " (you're not sure you believe it)" : ""}`);
+      for (const r of got) maybeOpenCase(ctx, r);
       if (op) lines.push(`Word is ${facName(ctx, op.fac)} are planning something in ${D(ctx, op.d).n}.`);
       return { text: lines.length ? lines.join(" ") : "Nothing you haven't heard.", rumors: got.map((r) => r.id) };
     },
@@ -189,7 +206,7 @@ export const ACTIONS = {
       if (!fits) return `${FD.n} don't take your kind.`;
       return standing(ctx, f) >= 30 || `${FD.n} don't know you well enough (${standing(ctx, f)}/30).`;
     },
-    run: (ctx, f) => { const p = P(ctx); p.fac = f; p.rank = 0; deed(ctx, f, 10, "Joined"); journal(ctx, `You are one of ${facName(ctx, f)} now.`, "good"); return { text: `${facName(ctx, f)} take you in.` }; },
+    run: (ctx, f) => { joinFaction(ctx, f); deed(ctx, f, 10, "Joined"); return { text: `${facName(ctx, f)} take you in.` }; },
   },
   use: {
     n: "Use", slots: 0,
@@ -202,6 +219,40 @@ export const ACTIONS = {
       return { text: `You use the ${it.n.toLowerCase()}.` };
     },
   },
+  // ---- cases ----
+  investigate: { n: "Work the case", slots: 2, trigger: "patrol", chance: 0.2, avail: investigateAvail, run: investigate },
+  solve: {
+    n: "Name what you're hunting", slots: 1,
+    avail: (ctx, arg) => { const [id, k] = String(arg).split(":"); const a = solveAvail(ctx, id); return a !== true ? a : (ctx.data.KINDS[k] ? true : "Name a kind."); },
+    run: (ctx, arg) => { const [id, k] = String(arg).split(":"); return solve(ctx, id, k); },
+  },
+  // ---- bounties ----
+  takebounty: { n: "Take a bounty", slots: 0, avail: takeAvail, run: takeBounty },
+  track: { n: "Track a bounty", slots: 2, avail: trackAvail, run: track },
+  // ---- the street ----
+  crime: { n: "Work for the street", slots: 2, trigger: "work", chance: 0.2, avail: crimeAvail, run: crimeJob },
+  // ---- life ----
+  apply: { n: "Apply for a job", slots: 1, avail: applyAvail, run: apply },
+  class: { n: "Take classes", slots: 2, avail: classAvail, run: takeClass },
+  court: { n: "Ask out", slots: 1, avail: courtAvail, run: court },
+  child: { n: "Start a family", slots: 1, avail: childAvail, run: haveChild },
+  // ---- money ----
+  buy: { n: "Buy", slots: 0, avail: buyAvail, run: buy },
+  sell: { n: "Sell", slots: 0, avail: sellAvail, run: sell },
+  craft: { n: "Craft", slots: 1, avail: craftAvail, run: craft },
+  buyhaven: { n: "Buy this place", slots: 1, avail: buyHavenAvail, run: buyHaven },
+  upgrade: { n: "Improve your haven", slots: 1, avail: upgradeAvail, run: upgradeHaven },
+  movein: { n: "Move in here", slots: 1, avail: moveInAvail, run: moveIn },
+  buycar: { n: "Buy a car", slots: 1, avail: buyCarAvail, run: buyCar },
+  carup: { n: "Work on the car", slots: 1, avail: carUpgradeAvail, run: upgradeCar },
+  // ---- the Beyond ----
+  enter: { n: "Cross into the Beyond", slots: 1, avail: enterAvail, run: enter },
+  explore: { n: "Explore", slots: 2, beyond: true, avail: (ctx) => !!P(ctx).beyond || "You're in the waking world.", run: explore },
+  zone: { n: "Go deeper", slots: 1, beyond: true, avail: moveAvail, run: moveZone },
+  special: { n: "Do what's done here", slots: 2, beyond: true, avail: specialAvail, run: special },
+  leave: { n: "Return to the waking world", slots: 1, beyond: true, avail: (ctx) => !!P(ctx).beyond || "You're already here.", run: leave },
+  // ---- threats ----
+  confront: { n: "Confront it", slots: 1, avail: confrontAvail, run: confront },
   equip: { n: "Equip", slots: 0, avail: (ctx, id) => (has(ctx, id) && ctx.data.ITEMS[id]?.slot) || "You can't equip that.", run: (ctx, id) => { equip(ctx, id); return { text: `You equip the ${ctx.data.ITEMS[id].n.toLowerCase()}.` }; } },
 };
 
@@ -228,6 +279,8 @@ export function act(ctx, id, arg) {
   if (ctx.S.combat || ctx.S.story) return { ok: false, text: "Finish what's in front of you first." };
   const A = ACTIONS[id];
   if (!A) return { ok: false, text: `Unknown action ${id}.` };
+  if (p.beyond && !A.beyond && !["use", "equip", "wait"].includes(id)) return { ok: false, text: "Not here. You're in the Beyond." };
+  if (!p.beyond && A.beyond) return { ok: false, text: "You're in the waking world." };
   const av = A.avail(ctx, arg);
   if (av !== true) return { ok: false, text: typeof av === "string" ? av : "Not now." };
   const res = A.run(ctx, arg) || {};
@@ -239,6 +292,7 @@ export function act(ctx, id, arg) {
   if (slots) advanceTime(ctx, slots);
   if (p.dead) return { ok: true, ...res };
   if (p.m.pressure >= 100) erupt(ctx);
+  if (p.beyond) return { ok: true, ...res };
   if (!ctx.S.combat && !ctx.S.story && A.trigger) maybeStorylet(ctx, A.trigger, typeof A.chance === "function" ? A.chance(ctx) : A.chance ?? 0.3);
   if (!ctx.S.combat && !ctx.S.story && slots) maybeStorylet(ctx, "ambient", 0.06 * slots);
   if (!ctx.S.combat && !ctx.S.story) maybeStorylet(ctx, "hunted", 0.5);
@@ -249,6 +303,16 @@ export function act(ctx, id, arg) {
 export function available(ctx) {
   const p = P(ctx), h = here(ctx), out = [];
   const add = (id, arg, label) => { if (ACTIONS[id].avail(ctx, arg) === true) out.push({ id, arg, label }); };
+  if (p.beyond) {
+    const R = ctx.data.REALMS[p.beyond.realm];
+    add("explore", undefined, `Explore ${zoneOf(ctx).n}`);
+    for (const z of Object.keys(R.zones)) add("zone", z, `Go to ${R.zones[z].n}`);
+    add("special", undefined, specialName(zoneOf(ctx).special));
+    add("leave", undefined, "Return to the waking world");
+    add("wait", undefined, "Wait");
+    for (const id of Object.keys(p.inv)) { add("use", id, `Use ${ctx.data.ITEMS[id].n}`); if (p.eq[ctx.data.ITEMS[id].slot] !== id) add("equip", id, `Equip ${ctx.data.ITEMS[id].n}`); }
+    return out;
+  }
   for (const id of ctx.S.world.cities[p.city].districts) for (const pl of D(ctx, id).places) add("go", `${id}/${pl.id}`, `Go to ${pl.n} (${D(ctx, id).n})`);
   for (const c of ctx.data.CITY_IDS) add("travel", c, `Travel to ${ctx.data.CITIES[c].n}`);
   for (const k of ["rest", "wait", "work", "listen", "patrol"]) add(k, undefined, ACTIONS[k].n);
@@ -258,6 +322,29 @@ export function available(ctx) {
   for (const n of near(ctx, p.loc)) { add("talk", n.id, `Talk to ${n.name}`); add("hunt", n.id, `Attack ${n.name}`); }
   for (const id of p.knownOps || []) { add("joinop", id, `Join ${facName(ctx, ctx.S.world.ops[id]?.fac)}`); add("warnop", id, "Warn their target"); add("sabotage", id, "Sabotage it"); }
   for (const f of ctx.data.FACTION_IDS) add("joinfaction", f, `Join ${facName(ctx, f)}`);
+  // cases, bounties, threats
+  for (const c of openCases(ctx)) {
+    add("investigate", c.id, `Work the case: ${c.text}`);
+    for (const k of caseGuesses(ctx, c)) add("solve", `${c.id}:${k}`, `Hunt it as ${ctx.data.KINDS[k].n.toLowerCase()}`);
+  }
+  for (const b of board(ctx)) { add("takebounty", b.id, `Bounty: ${N(ctx, b.target)?.name} ($${b.pay})`); add("track", b.id, `Hunt ${N(ctx, b.target)?.name} (dead)`); add("track", `${b.id}|alive`, `Hunt ${N(ctx, b.target)?.name} (alive)`); }
+  for (const id of Object.keys(ctx.S.world.threats)) add("confront", id, `Confront ${ctx.data.THREATS[id].boss}`);
+  // work, school, love
+  for (const k of Object.keys(ctx.data.CRIME_JOBS)) add("crime", k, ctx.data.CRIME_JOBS[k].n);
+  for (const j of jobsHere(ctx)) add("apply", j, `Apply: ${ctx.data.JOBS[j].n}`);
+  add("class", undefined, "Take classes");
+  for (const n of near(ctx, p.loc)) add("court", n.id, `Ask ${n.name} out`);
+  add("child", undefined, "Start a family");
+  // shops, havens, the car
+  const shop = shopHere(ctx);
+  if (shop && !shop.closed) { for (const id of shop.stock) add("buy", id, `Buy ${ctx.data.ITEMS[id].n}`); for (const id of Object.keys(p.inv)) add("sell", id, `Sell ${ctx.data.ITEMS[id].n}`); }
+  for (const r of Object.keys(ctx.data.RECIPES)) add("craft", r, `Craft: ${ctx.data.RECIPES[r].n}`);
+  add("buyhaven", undefined, `Buy ${h.place.n}`); add("movein", undefined, "Move in here");
+  for (const k of Object.keys(ctx.data.HAVEN_UPGRADES)) add("upgrade", k, `Haven: ${ctx.data.HAVEN_UPGRADES[k].n}`);
+  add("buycar", undefined, "Buy a car");
+  for (const k of Object.keys(ctx.data.CAR_UPGRADES)) add("carup", k, `Car: ${ctx.data.CAR_UPGRADES[k].n}`);
+  // the Beyond
+  for (const r of Object.keys(ctx.data.REALMS)) { add("enter", r, `Cross into ${ctx.data.REALMS[r].n}`); add("enter", `${r}|rite`, `A rite to open ${ctx.data.REALMS[r].n}`); }
   for (const id of Object.keys(p.inv)) { add("use", id, `Use ${ctx.data.ITEMS[id].n}`); if (p.eq[ctx.data.ITEMS[id].slot] !== id) add("equip", id, `Equip ${ctx.data.ITEMS[id].n}`); }
   return out;
 }

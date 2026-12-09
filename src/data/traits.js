@@ -93,17 +93,17 @@ export const TRAITS = {
 // Backgrounds (lore bible §9). skills; ledger (faction standing); start {money, items, weapon}; d.
 export const BACKGROUNDS = {
   roadhouse_kid: { n: "Roadhouse Kid", d: "You grew up in back booths and motel rooms, cleaning shotguns at the kitchen table.", skills: { firearms: 1, lore: 1 }, ledger: { roadhouse: 15 }, start: { weapon: "rocksalt_gun", items: { salt: 2 }, money: 200 } },
-  family_heir: { n: "Old Family Heir", d: "Your name is on a founding plaque somewhere. So are your family's secrets.", skills: { persuasion: 1, command: 1 }, ledger: { families: 20 }, start: { money: 1400 } },
+  family_heir: { edu: 2, n: "Old Family Heir", d: "Your name is on a founding plaque somewhere. So are your family's secrets.", skills: { persuasion: 1, command: 1 }, ledger: { families: 20 }, start: { money: 1400 } },
   coven_child: { n: "Coven Child", d: "Raised among candles, herbs and the voices of the ancestors.", skills: { ritual: 2 }, ledger: { covens: 15 }, start: { items: { hex_bag: 1 }, money: 250 } },
   pack_raised: { n: "Pack-Raised", d: "A big family that ran together on full-moon nights, whether or not you could change.", skills: { athletics: 2 }, ledger: { moonbound: 15 }, start: { money: 200 } },
-  hallowmere: { n: "Hallowmere Student", d: "A boarding school for the gifted and the strange. You never quite graduated.", skills: { lore: 1, occult: 1 }, ledger: { hallowmere: 20 }, start: { money: 250 } },
+  hallowmere: { edu: 2, n: "Hallowmere Student", d: "A boarding school for the gifted and the strange. You never quite graduated.", skills: { lore: 1, occult: 1 }, ledger: { hallowmere: 20 }, start: { money: 250 } },
   ghost_show: { n: "Ghost-Show Host", d: "You ran a paranormal web series. Then something answered on camera.", skills: { investigation: 2 }, flags: ["following"], start: { money: 350 } },
   socialite: { n: "Night-Scene Socialite", d: "Every velvet rope opens for you. You know who's who, and who's what.", skills: { persuasion: 2 }, ledger: { concordat: 10 }, start: { money: 600 } },
-  drifter: { n: "Drifter", d: "No address, no ties, a bag in the trunk.", skills: { streetwise: 1, stealth: 1 }, start: { money: 120, items: { bandage: 2 } } },
+  drifter: { edu: 0, n: "Drifter", d: "No address, no ties, a bag in the trunk.", skills: { streetwise: 1, stealth: 1 }, start: { money: 120, items: { bandage: 2 } } },
   lantern_reader: { n: "Lantern Reader", d: "A reading-room card for the Lantern Society's archive and the habit of using it.", skills: { lore: 2 }, ledger: { lantern: 15 }, start: { money: 250 } },
   ex_cop: { n: "Ex-Cop", d: "You saw something on the night shift and stopped being able to pretend you hadn't.", skills: { firearms: 1, investigation: 1 }, start: { weapon: "revolver", money: 300 } },
   crossroads_debtor: { n: "Crossroads Debtor", d: "A wish already granted. A clock already running.", skills: { persuasion: 1 }, flags: ["deal"], start: { money: 1800 }, ledger: { deep: 10 } },
   court_runaway: { n: "Court Runaway", d: "You ran from a fae Court. Something is still following.", skills: { stealth: 2 }, flags: ["faepursuer"], start: { money: 150 } },
-  institute_washout: { n: "Institute Washout", d: "The Meridian Institute trained you and then decided you were a risk.", skills: { investigation: 1, occult: 1 }, ledger: { meridian: -10 }, start: { money: 300 } },
-  street_soldier: { n: "Street Soldier", d: "You ran with a crew. Some of them are still around.", skills: { melee: 1, streetwise: 1 }, start: { weapon: "knife", money: 250 }, crew: true },
+  institute_washout: { edu: 2, n: "Institute Washout", d: "The Meridian Institute trained you and then decided you were a risk.", skills: { investigation: 1, occult: 1 }, ledger: { meridian: -10 }, start: { money: 300 } },
+  street_soldier: { edu: 0, n: "Street Soldier", d: "You ran with a crew. Some of them are still around.", skills: { melee: 1, streetwise: 1 }, start: { weapon: "knife", money: 250 }, crew: true },
 };

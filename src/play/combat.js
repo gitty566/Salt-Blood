@@ -28,7 +28,7 @@ function scaleFoe(ctx, tplId, lvl, o = {}) {
     hpMax: Math.max(10, Math.round(b.hp * Math.max(0.5, 1 + 0.16 * dl) * (o.bonus || 1))),
     atk: b.atk * Math.max(0.55, 1 + 0.1 * dl) * Math.sqrt(o.bonus || 1),
     def: Math.max(0, b.def + Math.floor(dl / 2)), spd: Math.max(1, b.spd + Math.floor(dl / 3)),
-    dmg: b.dmg, tags: [...b.tags], weak: { ...b.weak }, resist: { ...b.resist }, only: b.only || null, boss: !!b.boss,
+    dmg: b.dmg, tags: [...b.tags], weak: { ...b.weak }, resist: { ...b.resist }, only: b.only || null, boss: !!(b.boss || o.boss),
     abil: b.abil || [], fx: {}, xp: Math.round(b.xp * Math.max(0.5, 1 + 0.1 * dl) * (o.bonus || 1)), cash: b.cash, wil: 5 + lvl,
     elite: null, intent: null, revealed: !!P(ctx).lore[tplId], gone: false, driven: false, enraged: false,
   };
@@ -61,7 +61,8 @@ export function foeFromNPC(ctx, n, o = {}) {
 // ---------------- start ----------------
 /**
  * spec: { foes: [{tpl, lvl?, elite?} | {npc: id}], why, lethal (default true), deadly (player can die),
- *         noFlee, onWin: [fx], onLose: [fx], onFlee: [fx], scope: {}, storylet, op }
+ *         noFlee, onWin: [fx], onLose: [fx], onFlee: [fx], scope: {}, storylet, op,
+ *         edge (+% damage, e.g. from knowing what you're fighting), tag (who started it: {case}|{bounty}|{crime}|{threat}) }
  */
 export function startCombat(ctx, spec) {
   const p = P(ctx);
@@ -79,7 +80,7 @@ export function startCombat(ctx, spec) {
   ctx.S.combat = {
     foes, allies, tgt: 0, turn: 1, log: [], pfx: {}, ward: null, summon: null, hitsBuff: 0, kills: 0, driven: 0, loud: 0,
     joined: 0, over: false, result: null, summary: "", lastIn: null,
-    spec: { why: spec.why || "", lethal: spec.lethal ?? true, deadly, noFlee: !!spec.noFlee, onWin: spec.onWin || [], onLose: spec.onLose || [], onFlee: spec.onFlee || [], scope: spec.scope || {}, storylet: spec.storylet || null, op: spec.op || null },
+    spec: { why: spec.why || "", lethal: spec.lethal ?? true, deadly, noFlee: !!spec.noFlee, onWin: spec.onWin || [], onLose: spec.onLose || [], onFlee: spec.onFlee || [], scope: spec.scope || {}, storylet: spec.storylet || null, op: spec.op || null, edge: spec.edge || 0, tag: spec.tag || null },
     d: here(ctx).dId, place: here(ctx).pId,
   };
   p.stats.fights++;
@@ -138,7 +139,7 @@ function outDamage(ctx, a, f) {
   else { base = stat(ctx, a.stat || kit(ctx).main) * 2 + 4; type = a.dmg || "phys"; }
   const fx = a.fx || {};
   let m = (a.pow || 1) * (0.85 + rnd(ctx) * 0.3) * buff(c, "atk") * emult(type, f) * (1 + mast * 0.12);
-  m *= 1 + (pm.dmg + (pm.dmgT[type] || 0)) / 100;
+  m *= 1 + (pm.dmg + (pm.dmgT[type] || 0) + (c.spec.edge || 0)) / 100;
   for (const t of f.tags) { if (pm.vs[t]) m *= 1 + pm.vs[t] / 100; if (fx.vs?.[t]) m *= fx.vs[t]; }
   if (fx.moonBoost && moonState(ctx) === "full") m *= 1.8;
   if (c.hitsBuff > 0) { m *= 1.35; c.hitsBuff--; }

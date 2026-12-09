@@ -146,7 +146,7 @@ export const KIND_STORIES = {
     text: "Dead birds in a perfect circle. A dog that won't stop howling at a manhole. Something is wrong in {city}, and it has a shape: {th}.",
     choices: [
       { t: "Look into it.", check: { stat: "wit", skill: "lore", dc: 13 },
-        ok: { text: "You piece it together: where it's nesting, what it wants, how to slow it down.", fx: [{ fx: "threat", id: "$th", v: -4 }, { fx: "xp", v: 25 }, { fx: "standing", f: "lantern", v: 3, why: "Shared what you found" }] },
+        ok: { text: "You piece it together: where it's nesting, what it wants, how to slow it down.", fx: [{ fx: "threat", id: "$th", v: -4 }, { fx: "threatLore", id: "$th" }, { fx: "xp", v: 25 }, { fx: "standing", f: "lantern", v: 3, why: "Shared what you found" }] },
         fail: { text: "The trail goes cold, and you have the feeling something followed it back to you.", fx: [{ fx: "meter", k: "pressure", v: 8 }] } },
       { t: "Leave it to someone else.", ok: { text: "Someone will deal with it. Probably." } },
     ],
@@ -157,8 +157,8 @@ export const KIND_STORIES = {
     roles: { th: { who: "threat" } },
     text: "It's one of the things that serve {th}, out where it shouldn't be. It hasn't seen you yet.",
     choices: [
-      { t: "Take it down.", fight: { foes: [{ minionOf: "$th" }], why: "A servant of {th}", deadly: false, onWin: [{ fx: "threat", id: "$th", v: -6 }, { fx: "standing", f: "lantern", v: 3, why: "Fought the threat" }, { fx: "standing", f: "roadhouse", v: 3, why: "Fought the threat" }] }, ok: { text: "You move first." } },
-      { t: "Follow it.", check: { stat: "spd", skill: "stealth", dc: 13 }, ok: { text: "It leads you close to where {th} is gathering strength. You mark the spot.", fx: [{ fx: "threat", id: "$th", v: -3 }, { fx: "xp", v: 20 }] }, fail: { text: "It turns around." }, fight: { foes: [{ minionOf: "$th" }], why: "A servant of {th}", deadly: false } },
+      { t: "Take it down.", fight: { foes: [{ minionOf: "$th" }], why: "A servant of {th}", deadly: false, onWin: [{ fx: "threat", id: "$th", v: -6 }, { fx: "threatLore", id: "$th" }, { fx: "standing", f: "lantern", v: 3, why: "Fought the threat" }, { fx: "standing", f: "roadhouse", v: 3, why: "Fought the threat" }] }, ok: { text: "You move first." } },
+      { t: "Follow it.", check: { stat: "spd", skill: "stealth", dc: 13 }, ok: { text: "It leads you close to where {th} is gathering strength. You mark the spot.", fx: [{ fx: "threat", id: "$th", v: -3 }, { fx: "threatLore", id: "$th" }, { fx: "xp", v: 20 }] }, fail: { text: "It turns around." }, fight: { foes: [{ minionOf: "$th" }], why: "A servant of {th}", deadly: false } },
       { t: "Let it go.", ok: { text: "It slips into the dark." } },
     ],
   },

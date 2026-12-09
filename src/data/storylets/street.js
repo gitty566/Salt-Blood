@@ -69,7 +69,7 @@ export const STREET = {
     text: "Behind a dumpster in {d}: a body, a day old. Too pale. Marks that the police will call an animal attack.",
     choices: [
       { t: "Read the scene.", check: { stat: "wit", skill: "investigation", dc: 12 },
-        ok: { text: "The marks, the smell, the boots that walked away: this was {f}'s doing, or someone wants it to look that way.", fx: [{ fx: "rumor", text: "{f} left a body behind a dumpster in {d}.", rel: 0.8 }, { fx: "xp", v: 20 }] },
+        ok: { text: "The marks, the smell, the boots that walked away: this was {f}'s doing, or someone wants it to look that way.", fx: [{ fx: "rumor", text: "{f} left a body behind a dumpster in {d}.", rel: 0.8 }, { fx: "xp", v: 20 }, { fx: "openCase" }] },
         fail: { text: "You can't make sense of it before sirens start up." } },
       { t: "Make it look like an ordinary death.", check: { stat: "wit", skill: "occult", dc: 13 },
         ok: { text: "By morning it's a mugging gone wrong. The Hush holds a little better.", fx: [{ fx: "strain", d: "$d", v: -8 }, { fx: "standing", f: "concordat", v: 3, why: "Cleaned up a mess" }] },

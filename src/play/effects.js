@@ -18,7 +18,7 @@ import { F, N, D, today, alive, active, atWar, hostile, ctl, topController } fro
 import { relate } from "../sim/relations.js";
 import { level } from "../sim/veil.js";
 import {
-  P, kit, meter, heal, hurt, money, gainXP, give, take, deed, remember, addTrait, journal, here, has, standing, stat, skill, hasFlag,
+  P, kit, meter, heal, hurt, money, gainXP, give, take, deed, remember, addTrait, journal, here, has, standing, stat, skill, hasFlag, joinFaction, tally,
 } from "./character.js";
 
 let done = false;
@@ -43,7 +43,18 @@ export function registerPlayFx() {
   registerFx("lose", (ctx, e) => { P(ctx).lost += e.slots || 1; });
   registerFx("flag", (ctx, e) => { P(ctx).flags[e.k] = e.v ?? true; });
   registerFx("goal", (ctx, e) => { const n = N(ctx, e.n); if (n) n.goal = { t: e.t, target: e.target || null, since: today(ctx) }; });
-  registerFx("joinFaction", (ctx, e) => { const p = P(ctx); p.fac = e.f; p.rank = 0; journal(ctx, `You are one of ${ctx.data.FACTIONS[e.f].n} now.`, "good"); });
+  registerFx("joinFaction", (ctx, e) => joinFaction(ctx, e.f));
+  registerFx("tally", (ctx, e) => tally(ctx, e.k, e.v ?? 1));
+  // arcs: { fx: "arc", id, stage?, npc?, done?, failed? }  (npc: "$role" to remember who the arc is about)
+  registerFx("arc", (ctx, e) => {
+    const a = (P(ctx).arcs[e.id] ||= { stage: 0, since: today(ctx), npc: null, done: null });
+    if (e.npc) a.npc = e.npc;
+    if (e.stage !== undefined) { a.stage = e.stage; a.at = today(ctx); }
+    if (e.done || e.failed) { a.done = e.failed ? "failed" : "done"; a.at = today(ctx); journal(ctx, `${ctx.data.ARCS[e.id]?.n || e.id}: ${e.failed ? "it's over, and not how you wanted" : "the story ends"}.`, e.failed ? "bad" : "good"); }
+  });
+  registerFx("threatLore", (ctx, e) => { const p = P(ctx); p.threatLore[e.id] = (p.threatLore[e.id] || 0) + (e.v ?? 1); });
+  registerFx("trialPass", (ctx) => { const p = P(ctx); if (p.fac) p.flags[`trial_${p.fac}_${p.rank + 1}`] = true; });
+  registerFx("openCase", (ctx, e, scope) => ctx.bus.emit("openCase", e, scope));
   registerFx("sellLoot", (ctx) => { const p = P(ctx); let t = 0; for (const id of Object.keys(p.inv)) if (ctx.data.ITEMS[id].loot) { t += ctx.data.ITEMS[id].price * p.inv[id]; delete p.inv[id]; } if (t) money(ctx, t); });
   registerFx("opBoost", (ctx, e) => { const o = ctx.S.world.ops[e.o]; if (o) { o.boost = (o.boost || 1) * e.m; if (e.you) o.you = e.you; } });
   registerFx("rumor", (ctx, e) => {
@@ -94,6 +105,11 @@ export const COND = {
   tally: (ctx, c) => cmp(P(ctx).stats[c.k] || 0, c),
   not: (ctx, c, s) => !testAll(ctx, [c.c], s),
   any: (ctx, c, s) => c.of.some((x) => testAll(ctx, [x], s)),
+  tag: (ctx, c) => c.in.includes(here(ctx).place.tag),
+  // the person an arc is about is dead, gone or locked away
+  arcGone: (ctx, c) => { const a = P(ctx).arcs[c.id]; return !!a && !a.done && !!a.npc && !active(N(ctx, a.npc)); },
+  // arc stage: { q: "arc", id, stage } (stage omitted: the arc hasn't started); { q: "arc", id, done: true }
+  arc: (ctx, c) => { const a = P(ctx).arcs[c.id]; if (c.done) return !!a?.done; if (c.stage === undefined) return !a; return !!a && !a.done && a.stage === c.stage && today(ctx) - (a.at ?? a.since) >= (c.wait ?? 0); },
 };
 export function testAll(ctx, conds = [], scope = {}) {
   for (const c of conds) {
