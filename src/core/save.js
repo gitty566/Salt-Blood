@@ -44,6 +44,25 @@ export function importCode(code) {
   return deserialize(new TextDecoder().decode(bytes));
 }
 
+// Packed codes: gzip before base64, about a tenth the size. Tagged so plain codes still import.
+const PACK_TAG = "SBZ1.";
+const b64 = (bytes) => { let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+const unb64 = (str) => Uint8Array.from(atob(str), (c) => c.charCodeAt(0));
+async function pipe(bytes, stream) {
+  const out = new Response(new Blob([bytes]).stream().pipeThrough(stream));
+  return new Uint8Array(await out.arrayBuffer());
+}
+export async function exportCodePacked(ctx) {
+  if (typeof CompressionStream !== "function") return exportCode(ctx);
+  return PACK_TAG + b64(await pipe(new TextEncoder().encode(serialize(ctx)), new CompressionStream("gzip")));
+}
+export async function importCodeAny(code) {
+  const c = String(code || "").replace(/\s+/g, "");
+  if (!c.startsWith(PACK_TAG)) return importCode(c);
+  if (typeof DecompressionStream !== "function") throw new Error("this browser can't unpack that code");
+  return deserialize(new TextDecoder().decode(await pipe(unb64(c.slice(PACK_TAG.length)), new DecompressionStream("gzip"))));
+}
+
 /** storage adapter: browser localStorage if present, else an in-memory map */
 export function storage() {
   try {

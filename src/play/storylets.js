@@ -114,6 +114,10 @@ export function cast(ctx, s) {
 // ---------------- text ----------------
 export function fill(ctx, text, scope) {
   if (!text) return "";
+  // a pronoun that lands at the start of a sentence gets its capital
+  return fillRaw(ctx, text, scope).replace(/(^|[.!?]["”’]?\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+}
+function fillRaw(ctx, text, scope) {
   const p = P(ctx);
   return text.replace(/\{([a-zA-Z0-9_.]+)\}/g, (m, key) => {
     if (key === "you") return p.name;
