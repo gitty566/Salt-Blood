@@ -1,5 +1,5 @@
-// Crossing: two natures in one body. You walk one kind path from each parent
-// (see play/paths.js) and a path of your own that's about holding them together.
+// Crossing: two natures in one body. You grow one kind Aspect from each parent
+// (see play/becoming.js aspectsFor) and an Aspect of your own about holding them together.
 import { p } from "../kits.js";
 
 export const CROSSING = {

@@ -23,8 +23,10 @@ import { P, kit, check, odds, meter, money, journal, here, hasFlag, remember, de
 import { testAll } from "./effects.js";
 import { fitsRole, rolePool, fill } from "./storylets.js";
 import { presentAt } from "../sim/npcs.js";
-import { pathAbilities } from "./paths.js";
+import { heldAbilities, stir, inferCurrents } from "./becoming.js";
 import { startCombat } from "./combat.js";
+import { shaped, recordUse, harmful } from "./grooves.js";
+import { tell } from "./anchors.js";
 
 // ---------------- what you know ----------------
 /** kinds whose shared abilities this lineage can use (a Crossing draws on its parents) */
@@ -41,7 +43,7 @@ export function knownAbilities(ctx) {
     if (!a.start) continue;
     if (a.lineage ? a.kind === k && a.lineage === l : kinds.includes(a.kind)) ids.add(a.id);
   }
-  for (const id of pathAbilities(ctx)) ids.add(id);
+  for (const id of heldAbilities(ctx)) ids.add(id);
   return [...ids].map((id) => A[id]).filter(Boolean);
 }
 export const knows = (ctx, id) => knownAbilities(ctx).some((a) => a.id === id);
@@ -68,8 +70,8 @@ function costText(ctx, c = {}) {
   return out.join(", ");
 }
 export function abilityInfo(ctx, a) {
-  const cd = (P(ctx).abil[a.id] || 0) - today(ctx);
-  return { cost: costText(ctx, a.cost), cd: cd > 0 ? cd : 0 };
+  const cd = (P(ctx).abil[a.id] || 0) - today(ctx), S = shaped(ctx, a);
+  return { cost: costText(ctx, S.a.cost), cd: cd > 0 ? cd : 0, n: S.a.n };
 }
 
 /** true, or why not. With `tid`, also checks that NPC is a fair target. */
@@ -80,7 +82,7 @@ export function abilityAvail(ctx, id, tid) {
   const cd = (p.abil[id] || 0) - today(ctx);
   if (cd > 0) return `Ready again in ${cd} day${cd > 1 ? "s" : ""}.`;
   if (a.night && !isNight(ctx.S.time.slot)) return "Only after dark.";
-  const c = a.cost || {};
+  const c = shaped(ctx, a).a.cost || {};
   if (c.power && p.m.power < c.power) return `Needs ${c.power} ${kit(ctx).names.power}.`;
   if (c.money && p.money < c.money) return `Needs $${c.money}.`;
   if (a.req && !testAll(ctx, a.req, scopeFor(ctx))) return a.why || "Not here, not now.";
@@ -99,7 +101,7 @@ export function abilityAvail(ctx, id, tid) {
 
 export function abilityOdds(ctx, a, t = null) {
   if (!a.check) return null;
-  return odds(ctx, { ...a.check, dc: dcFor(ctx, a, t) });
+  return odds(ctx, { ...a.check, dc: dcFor(ctx, a, t) + shaped(ctx, a, t).dc });
 }
 function dcFor(ctx, a, t) {
   let dc = a.check.dc ?? 12;
@@ -112,12 +114,15 @@ function dcFor(ctx, a, t) {
 export function useAbility(ctx, id, tid) {
   const ok = abilityAvail(ctx, id, tid);
   if (ok !== true) return { ok: false, text: ok };
-  const p = P(ctx), a = ctx.data.ABILITIES[id], h = here(ctx);
-  let t = null;
+  const p = P(ctx), base = ctx.data.ABILITIES[id], h = here(ctx);
+  let a = base, t = null;
   if (a.target === "npc" || a.target === "find") {
     const ts = targetsOf(ctx, a);
     t = (tid && N(ctx, tid)) || (a.who?.pick === "strongest" ? ts.sort((x, y) => y.might - x.might)[0] : ctx.rng.pick(ts));
   }
+  // your grooves shape it: its cost, its odds, its noise, what it gives
+  const S = shaped(ctx, base, t);
+  a = S.a;
   const c = a.cost || {};
   // a stranger who turns out to be the wrong kind of thing: it slides off, and now you know
   if (t && !targetsOf(ctx, a).some((x) => x.id === t.id)) {
@@ -133,12 +138,27 @@ export function useAbility(ctx, id, tid) {
   if (c.moral) meter(ctx, "moral", c.moral);
   if (a.cd) p.abil[id] = today(ctx) + a.cd;
   const scope = { ...scopeFor(ctx), t: t?.id, "t.fac": t?.fac || null };
-  const r = a.check ? check(ctx, { ...a.check, dc: dcFor(ctx, a, t) }) : { ok: true };
-  if (a.loud && !hasFlag(ctx, "quietpower") && !inState(ctx, "quiet") && !p.beyond) raiseStrain(ctx, h.dId, a.loud, p.fac);
+  const r = a.check ? check(ctx, { ...a.check, dc: dcFor(ctx, a, t) + S.dc }) : { ok: true };
+  const noisy = a.loud && !hasFlag(ctx, "quietpower") && !inState(ctx, "quiet") && !p.beyond;
+  if (noisy) raiseStrain(ctx, h.dId, a.loud * (hasFlag(ctx, "seenTrue") ? 1.5 : 1), p.fac);
+  // something loud gets talked about: a story about you starts going round
+  if (noisy && r.ok && ctx.rng.chance(Math.min(0.9, 0.25 + a.loud * 0.12))) tell(ctx, `Someone in ${h.d.n} saw something they can't explain: ${(base.tell || a.n).toLowerCase()}.`, 8 + a.loud * 3);
   const res = (r.ok ? a.ok : a.fail) || a.ok;
   applyFx(ctx, res.fx || [], scope);
-  const text = fill(ctx, res.text || `${a.n}.`, scope);
+  if (r.ok && S.after.length) applyFx(ctx, S.after, scope);
+  let text = fill(ctx, res.text || `${a.n}.`, scope);
+  // Sweeping: it reaches others here too
+  if (r.ok && S.extra && t) {
+    const more = targetsOf(ctx, base).filter((n) => n.id !== t.id).slice(0, S.extra);
+    for (const n of more) applyFx(ctx, [...(res.fx || []), ...S.after], { ...scope, t: n.id, "t.fac": n.fac || null });
+    if (more.length) text += ` It reaches ${more.map((n) => n.name).join(" and ")} too.`;
+  }
+  // how you used it is remembered; enough of the same, and it sets
+  const set = recordUse(ctx, base, { t, success: r.ok, harmed: harmful(res.fx, !!res.fight), loud: noisy ? a.loud : 0 });
+  if (set) text += ` <i>${base.n} has set into a groove: it's ${shaped(ctx, base).a.n} now.</i>`;
   tally(ctx, "abilities");
+  // what you did with it feeds the Becoming: the ability's own Currents, or what its outcome says
+  stir(ctx, Math.min(30, 6 + (a.cd || 0)), a.cur || inferCurrents(res.fx) || (a.loud ? "spectacle" : "veil"));
   ctx.bus.emit("ability", { id, ok: r.ok, t: t?.id || null });
   // some abilities end in a fight: a failure that turns ugly, or a success that brings them to you
   let combat = false;
@@ -229,6 +249,11 @@ export function registerAbilityFx() {
     const p = P(ctx); if (!e.f) return;
     p.knownOps ||= [];
     for (const op of Object.values(ctx.S.world.ops)) if (op.fac === e.f && op.city === p.city && !p.knownOps.includes(op.id)) { op.known = true; p.knownOps.push(op.id); }
+  });
+  // every move every other faction is making in your city
+  registerFx("learnOpsAll", (ctx) => {
+    const p = P(ctx); p.knownOps ||= [];
+    for (const op of Object.values(ctx.S.world.ops)) if (op.city === p.city && op.fac !== p.fac && !p.knownOps.includes(op.id)) { op.known = true; p.knownOps.push(op.id); }
   });
   // see what happened here lately: the district's last few chronicle entries go into your journal
   registerFx("replay", (ctx, e) => {

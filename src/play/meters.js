@@ -5,6 +5,11 @@ import { N, D, today, alive, npcs, record } from "../sim/util.js";
 import { killNPC, woundNPC } from "../sim/npcs.js";
 import { raiseStrain } from "../sim/veil.js";
 import { P, kit, meter, heal, maxHP, moonState, hasFlag, journal, here, remember, pmods } from "./character.js";
+import { stir, natureOf } from "./becoming.js";
+
+/** where Pressure tips over: 100, less whatever your prices have taken */
+export const eruptAt = (ctx) => 100 - Math.min(30, pmods(ctx).meter.erupt || 0);
+const atHome = (p) => p.loc === p.home || !!p.havens?.[p.loc];
 
 /** once per game day */
 export function playerDay(ctx) {
@@ -25,14 +30,15 @@ export function playerDay(ctx) {
   const pm = pmods(ctx).meter;
   if (dp > 0 && pm.pressureDaily) dp *= Math.max(0.1, 1 + pm.pressureDaily / 100);
   meter(ctx, "pressure", dp);
-  meter(ctx, "power", M.power.daily + pm.powerDaily);
+  // Earthbound and its kin: power only comes back where you sleep
+  if (!hasFlag(ctx, "homebound") || atHome(p)) meter(ctx, "power", M.power.daily + pm.powerDaily);
   heal(ctx, maxHP(ctx) * (p.m.power > 20 || !["vampire", "ravenous"].includes(kt.kind) ? 0.12 : 0.04));
   if (p.flags.wounded && p.hp >= maxHP(ctx) * 0.6) delete p.flags.wounded;
   if (p.m.moral <= 0 && !p.flags.lostSelf) {
     p.flags.lostSelf = true;
     journal(ctx, `Your ${kt.names.moral} is gone. Something else is making the decisions now.`, "bad");
   }
-  if (p.m.pressure >= 100) erupt(ctx);
+  if (p.m.pressure >= eruptAt(ctx)) erupt(ctx);
 }
 
 /** Pressure has peaked: the kind's Eruption */
@@ -48,7 +54,7 @@ export function erupt(ctx) {
   p.stats.eruptions++;
   journal(ctx, `${E.n}. ${E.d}`, "bad");
   if (E.hurt) p.hp = Math.max(1, Math.round(p.hp - maxHP(ctx) * E.hurt));
-  if (E.strain) raiseStrain(ctx, h.dId, E.strain, p.fac);
+  if (E.strain) raiseStrain(ctx, h.dId, E.strain * (hasFlag(ctx, "seenTrue") ? 1.5 : 1), p.fac);
   if (E.victim) {
     const pool = npcs(ctx, (n) => alive(n) && n.status !== "jailed" && n.home.startsWith(`${h.dId}/`) && !n.leader && !p.party.includes(n.id));
     const v = ctx.rng.pick(pool.length ? pool : npcs(ctx, (n) => alive(n) && n.city === p.city && !n.leader && !p.party.includes(n.id)));
@@ -88,11 +94,12 @@ export function relieve(ctx, rid) {
     victim = ctx.rng.pick(present.filter((n) => n.kind === "mortal")) || ctx.rng.pick(present);
     if (!victim) return { ok: false, text: "There's nobody alone enough tonight." };
   }
-  const rb = 1 + pmods(ctx).meter.relief / 100;
+  // Only Blood Will Do: anything short of a living vein works half as well
+  const rb = (1 + pmods(ctx).meter.relief / 100) * (hasFlag(ctx, "bloodOnly") && !R.victim ? 0.5 : 1);
   if (R.pressure) meter(ctx, "pressure", R.pressure < 0 ? R.pressure * rb : R.pressure);
   if (R.power) meter(ctx, "power", R.power > 0 ? R.power * rb : R.power);
   if (R.moral) meter(ctx, "moral", R.moral);
-  if (R.strain) raiseStrain(ctx, h.dId, R.strain, p.fac);
+  if (R.strain) raiseStrain(ctx, h.dId, R.strain * (hasFlag(ctx, "seenTrue") ? 1.5 : 1), p.fac);
   out.push(R.d || `${R.n}.`);
   if (victim) {
     p.stats.feeds++;
@@ -109,6 +116,9 @@ export function relieve(ctx, rid) {
       out.push(`You don't stop in time. ${victim.name} is dead.`);
     }
   }
+  // easing your nature feeds it: Appetite when someone paid for it, otherwise whatever your kind hungers for most
+  const H = natureOf(ctx).hunger;
+  stir(ctx, 5, R.cur || (victim ? "appetite" : Object.keys(H).sort((a, b) => H[b] - H[a])[0]));
   journal(ctx, out.join(" "), victim && out.length > 1 && /dead/.test(out[out.length - 1]) ? "bad" : "");
   return { ok: true, text: out.join(" "), victim: victim?.id || null };
 }

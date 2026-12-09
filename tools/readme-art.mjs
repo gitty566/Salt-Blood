@@ -126,7 +126,7 @@ const PAL = {
 const BANNERS = [
   { file: "world.webp", pal: "wardwright", eyebrow: "The setting", title: "The Hush", tag: "Everything that hunts in the dark is real, and it has always lived next door. Only mortal disbelief keeps the world from noticing, and it wears thin.", icons: ["third-eye", "candle-light", "magnifying-glass"] },
   { file: "origins.webp", pal: "vampire", eyebrow: "14 kinds · 58 lineages", title: "Origins", tag: "Be born something, or become it. Each kind carries its own hunger, its own conscience, and its own way of breaking.", icons: ["fangs", "wolf-howl", "fairy-wings"] },
-  { file: "paths.webp", pal: "practitioner", eyebrow: "Progression to level 20", title: "Paths & Abilities", tag: "Three paths of five steps for every lineage, and the powers only your kind can use on the world around you.", icons: ["spell-book", "magic-shield", "crystal-ball"] },
+  { file: "becoming.webp", pal: "practitioner", eyebrow: "No levels. No XP.", title: "The Becoming", tag: "What you do is what changes you. Every gift has a price, your abilities remember how you use them, and your power lives in the people and places you hold.", icons: ["spiral-bottle", "broken-heart", "anchor"] },
   { file: "living.webp", pal: "werewolf", eyebrow: "The simulation", title: "A Living World", tag: "Factions plot, people scheme, fall in love, betray each other and die, whether you are watching or not.", icons: ["world", "chess-king", "spider-face"] },
   { file: "factions.webp", pal: "infernal", eyebrow: "24 powers · 6 blocs", title: "Factions", tag: "Blood dynasties, wolf nations, wizard assemblies, fae courts, infernal houses, hunter networks and plain criminals, under one treaty nobody trusts.", icons: ["crown", "contract", "crossed-swords"] },
   { file: "cities.webp", pal: "dead", eyebrow: "Four cities on fault lines", title: "The Cities", tag: "A Gulf port, a lake city, a small town that keeps secrets, and a crossroads on the plains. Every district is simulated.", icons: ["saxophone", "castle", "crossroad"] },
@@ -309,24 +309,32 @@ try {
   await renderAuto("cities-board.webp", citiesHTML());
 
   console.log("screenshots");
-  const { pathsOf, buyNode } = await import("../src/play/paths.js");
+  const { aspectsOf, stepsIn, buildOffers, takeShaping, stir } = await import("../src/play/becoming.js");
   const { advanceTime } = await import("../src/sim/world.js");
   const { remember } = await import("../src/play/character.js");
-  const grow = (lvl, picks, { spare = 0, slot = 0, meet = 0 } = {}) => (ctx) => {
-    const p = ctx.S.player; p.lvl = lvl; p.pathPoints = lvl - 1 + spare; p.money = 640;
-    const ps = pathsOf(ctx); for (const [i, n] of picks) for (let j = 0; j < n; j++) buyNode(ctx, ps[i].id);
+  // a life lived a while: residue in the Currents, then Turnings taken into the Aspects picked
+  const grow = (picks, { lived = {}, slot = 0, meet = 0, pending = false } = {}) => (ctx) => {
+    const p = ctx.S.player; p.money = 640; p.turnQuiet = 1e9;
+    const as = aspectsOf(ctx);
+    for (const [i, n] of picks) for (let j = 0; j < n; j++) {
+      stir(ctx, 120, lived);
+      const o = buildOffers(ctx)[0];
+      takeShaping(ctx, { ...o, conf: null, a: as[i].id, step: stepsIn(ctx, as[i].id) });
+    }
+    stir(ctx, 160, lived);
+    p.turnQuiet = 0; p.turning = pending ? { since: ctx.S.time.day } : null;
     advanceTime(ctx, 5 * 4); // a few days of the world going on without you
     while (ctx.S.time.slot !== slot) advanceTime(ctx, 1);
-    p.journal = p.journal.filter((j) => !/further down a path/.test(j.text || ""));
+    p.journal = p.journal.filter((j) => !/Turning|turn/.test(j.text || ""));
     const r = rng("meet");
     const near = Object.values(ctx.S.world.npcs).filter((n) => n.status !== "dead" && n.city === p.city && n.fac).slice(0, meet);
     for (const n of near) remember(ctx, n, Math.round(-35 + r() * 80), r() < 0.5 ? "Shared a drink" : "Crossed paths");
     p.m.power = Math.max(p.m.power, 70); p.hp = Math.max(p.hp, 90);
   };
-  await gameShot("shot-here.webp", await makeSave("vampire.velvet", "readme-here", grow(9, [[1, 3], [2, 3], [0, 1]], { slot: 3 })), `SB.U.view = "here"`);
-  await gameShot("shot-map.webp", await makeSave("werewolf.moonborn", "readme-map", grow(6, [[2, 3]])), `SB.U.view = "map"; SB.U.map.sel = SB.U.ctx.S.player.loc.split("/")[0]`);
-  await gameShot("shot-paths.webp", await makeSave("practitioner.hearthcraft", "readme-paths", grow(12, [[1, 3], [2, 4], [0, 2]], { spare: 2 })), `SB.U.view = "self"; SB.U.self.tab = "paths"`);
-  await gameShot("shot-people.webp", await makeSave("fae.changeling", "readme-people", grow(8, [[1, 3]], { meet: 9 })), `SB.U.view = "people"; SB.U.people.sel = Object.keys(SB.U.ctx.S.player.known || {}).find((id) => SB.U.ctx.S.world.npcs[id]?.fac && SB.U.ctx.S.world.npcs[id]?.kind !== "mortal") || null`);
+  await gameShot("shot-here.webp", await makeSave("vampire.velvet", "readme-here", grow([[1, 2], [4, 2], [0, 2], [2, 1]], { lived: { appetite: 3, ties: 2, veil: 1 }, slot: 3 })), `SB.U.view = "here"`);
+  await gameShot("shot-map.webp", await makeSave("werewolf.moonborn", "readme-map", grow([[4, 2], [1, 2], [0, 1]], { lived: { wild: 3, blood: 2 } })), `SB.U.view = "map"; SB.U.map.sel = SB.U.ctx.S.player.loc.split("/")[0]`);
+  await gameShot("shot-becoming.webp", await makeSave("practitioner.hearthcraft", "readme-becoming", grow([[1, 2], [4, 3], [0, 2], [2, 2], [3, 1]], { lived: { ward: 3, lore: 2, spectacle: 1, ties: 1 }, slot: 3, pending: true })), `SB.U.view = "self"; SB.U.self.tab = "becoming"`);
+  await gameShot("shot-people.webp", await makeSave("fae.changeling", "readme-people", grow([[1, 2], [4, 1]], { lived: { word: 3, wild: 1 }, meet: 9 })), `SB.U.view = "people"; SB.U.people.sel = Object.keys(SB.U.ctx.S.player.known || {}).find((id) => SB.U.ctx.S.world.npcs[id]?.fac && SB.U.ctx.S.world.npcs[id]?.kind !== "mortal") || null`);
   await gameShot("shot-create.webp", null, `document.querySelector('[data-h="newlife"]').click(); setTimeout(() => [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Kind").pop()?.click(), 200)`);
 } finally {
   try { ws.close(); } catch { /* ignore */ }

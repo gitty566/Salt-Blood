@@ -14,6 +14,7 @@ import { title as jobTitle } from "../../play/life.js";
 import { facChip, npcPortrait } from "../art.js";
 import { actBtn, attChip, relWord, knows, section, dayN, shead } from "./common.js";
 import { knownAbilities, targetsOf, abilityInfo, BOND_TYPES } from "../../play/abilities.js";
+import { turningReady, riteWhere } from "../../play/becoming.js";
 
 // which group each action goes in, and its icon
 const GROUP = {
@@ -21,7 +22,7 @@ const GROUP = {
   ability: ["origin", "sparkles"], relief: ["need", "heart-drop"], train: ["self", "weight-lifting-up"], study: ["self", "open-book"],
   work: ["work", "briefcase"], apply: ["work", "id-card"], class: ["work", "graduate-cap"], crime: ["street", "money-stack"],
   investigate: ["leads", "magnifying-glass"], solve: ["leads", "crosshair"], takebounty: ["leads", "wanted-reward"], track: ["leads", "sniffing-dog"],
-  joinop: ["ops", "linked-rings"], warnop: ["ops", "envelope"], sabotage: ["ops", "smoke-bomb"], confront: ["leads", "bloody-sword"],
+  defend: ["ops", "shield"], joinop: ["ops", "linked-rings"], warnop: ["ops", "envelope"], sabotage: ["ops", "smoke-bomb"], confront: ["leads", "bloody-sword"],
   joinfaction: ["powers", "shaking-hands"],
   buy: ["shop", "shopping-bag"], sell: ["shop", "receive-money"], craft: ["craft", "cauldron"],
   buyhaven: ["home", "house-keys"], movein: ["home", "family-house"], upgrade: ["home", "hammer-nails"], buycar: ["home", "car-key"], carup: ["home", "car-door"],
@@ -43,7 +44,7 @@ function personCard(ctx, n) {
   // your origin's abilities on this person: small icon buttons in the card's corner, so the verbs stay one row.
   // The name and cost are on hover.
   const ab = knownAbilities(ctx).filter((a) => a.target === "npc");
-  const abl = ab.map((a) => { const c = abilityInfo(ctx, a).cost; return actBtn(ctx, "ability", `${a.id}|${n.id}`, "", { cls: "sm ghost sq abl", icon: a.icon, show: false, title: `${a.n}${c ? ` (${c})` : ""}` }); }).join("");
+  const abl = ab.map((a) => { const info = abilityInfo(ctx, a), c = info.cost; return actBtn(ctx, "ability", `${a.id}|${n.id}`, "", { cls: "sm ghost sq abl", icon: a.icon, show: false, title: `${info.n}${c ? ` (${c})` : ""}` }); }).join("");
   const bond = ctx.S.player.bonds?.[n.id], made = n.sire === "you";
   return `<li class="pcard${abl ? " hasabl" : ""}"${abl ? ` style="--abl:${ab.length}"` : ""}>${abl ? `<div class="pabl">${abl}</div>` : ""}${npcPortrait(n)}<div class="pinfo">
     <div class="pname"><b>${esc(n.name)}</b>${k ? attChip(n) : ""}${rw ? `<span class="chip">${esc(rw)}</span>` : ""}${bond ? `<span class="chip good">${esc(BOND_TYPES[bond.t]?.n || bond.t)}</span>` : ""}${made ? `<span class="chip good">Yours</span>` : ""}</div>
@@ -52,7 +53,7 @@ function personCard(ctx, n) {
 }
 
 function grouped(ctx) {
-  const all = available(ctx).filter((a) => !["go", "travel", "talk", "hunt", "court", "use", "equip"].includes(a.id) && !(a.id === "ability" && String(a.arg).includes("|")));
+  const all = available(ctx).filter((a) => !["go", "travel", "talk", "hunt", "court", "use", "equip", "turning"].includes(a.id) && !(a.id === "ability" && String(a.arg).includes("|")));
   const by = {};
   for (const a of all) { const g = GROUP[a.id]?.[0] || "self"; (by[g] ||= []).push(a); }
   // the essentials always show, with the reason when they're not possible
@@ -68,7 +69,7 @@ function grouped(ctx) {
 function label(ctx, a) {
   if (a.id === "buy") return `${esc(ctx.data.ITEMS[a.arg].n)} <small>$${priceOf(ctx, a.arg)}</small>`;
   if (a.id === "sell") return `${esc(ctx.data.ITEMS[a.arg].n)} <small>+$${sellPrice(ctx, a.arg)}</small>`;
-  if (a.id === "ability") { const A = ctx.data.ABILITIES[String(a.arg).split("|")[0]], c = abilityInfo(ctx, A).cost; return `${esc(A.n)}${c ? ` <small>${esc(c)}</small>` : ""}`; }
+  if (a.id === "ability") { const A = ctx.data.ABILITIES[String(a.arg).split("|")[0]], info = abilityInfo(ctx, A); return `${esc(info.n)}${info.cost ? ` <small>${esc(info.cost)}</small>` : ""}`; }
   if (a.id === "work" && ctx.S.player.job) return `Work a shift <small>${esc(jobTitle(ctx))}</small>`;
   return esc(a.label).replace(/^(Bounty|Apply|Craft|Haven|Car): /, "");
 }
@@ -122,12 +123,22 @@ function shopNote(ctx) {
   return s ? `<p class="small dim">${s.closed ? esc(s.why || "The shop is closed to you.") : `Prices here run ${Math.round(s.mult * 100)}% of usual.`}</p>` : "";
 }
 
+/** a pending Turning: answer it here, or where to go */
+function turnBanner(ctx) {
+  const p = ctx.S.player;
+  if (!p.turning || p.beyond) return "";
+  const ready = turningReady(ctx);
+  return `<div class="turnwait ${ready ? "ready" : ""}">${I("spiral-bottle", "big")}<div><b>${ready ? "This is the place, and the hour" : "Something in you is turning"}</b>
+    <p class="small">${ready ? "Your nature is ready to change. You can choose how." : `It wants ${esc(riteWhere(ctx))}.`}</p></div>
+    ${ready ? actBtn(ctx, "turning", "", "Answer the Turning", { cls: "pri", icon: "spiral-bottle", why: false }) : ""}</div>`;
+}
+
 export function hereView(ctx) {
   const p = ctx.S.player, kt = kit(ctx);
   const warn = p.m.pressure >= 80 ? `<div class="lastres bad">${I("burning-eye")} Your ${esc(kt.names.pressure)} is at ${Math.round(p.m.pressure)}. At 100 it takes over.</div>` : "";
   const people = p.beyond ? [] : presentAt(ctx, p.loc, ctx.S.time.slot).filter((n) => !p.party.includes(n.id));
   const crowdHtml = p.beyond ? "" : people.length ? crowd(ctx, people) : `<section class="blk">${shead("Here now")}<p class="dim">No one you'd notice is here right now.</p></section>`;
-  return `<div class="hereview">${header(ctx)}${lastResult(ctx)}${warn}${shopNote(ctx)}${crowdHtml}${actionGroups(ctx)}</div>`;
+  return `<div class="hereview">${header(ctx)}${lastResult(ctx)}${turnBanner(ctx)}${warn}${shopNote(ctx)}${crowdHtml}${actionGroups(ctx)}</div>`;
 }
 
 export const hereHandlers = {};

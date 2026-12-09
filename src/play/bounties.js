@@ -7,7 +7,8 @@ import { N, D, F, today, alive, active, npcs, hostile, atWar, facName, dName } f
 import { whereIs } from "../sim/npcs.js";
 import { minionsOf } from "../sim/threats.js";
 import { startCombat } from "./combat.js";
-import { P, check, money, deed, journal, tally, gainXP, standing, here } from "./character.js";
+import { stir } from "./becoming.js";
+import { P, check, money, deed, journal, tally, standing, here } from "./character.js";
 
 const MAX_POSTINGS = 5;
 
@@ -98,7 +99,7 @@ function onCombatEnd(ctx, cb) {
     if (n.fac) deed(ctx, n.fac, 4, `Brought ${n.name} in alive rather than dead`, { spread: false });
   } else return;
   tally(ctx, "bounties");
-  gainXP(ctx, 30);
+  stir(ctx, 30, { blood: 2, ward: 1 });
   deed(ctx, b.by, 6, `Collected the bounty on ${n.name}`);
   journal(ctx, `${facName(ctx, b.by)} pay out on ${n.name}${b.done === "alive" ? ", delivered alive" : ""}.`, "good");
 }

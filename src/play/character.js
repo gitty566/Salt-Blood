@@ -6,7 +6,7 @@ import { moonPhase } from "../core/clock.js";
 import { mods as modsCache, invalidateMods } from "../core/mods.js";
 import { F, N, D, today, alive, npcs, friendly, hostile, facName } from "../sim/util.js";
 import { relate, relOf } from "../sim/relations.js";
-import { boughtNodes } from "./paths.js";
+import { heldParts, freshBecoming } from "./becoming.js";
 
 export const P = (ctx) => ctx.S.player;
 
@@ -78,7 +78,7 @@ export function createCharacter(ctx, opts) {
   const p = {
     id: "you", name: opts.name || "Nameless", sex: opts.sex || "f", age: opts.age ?? rng.int(19, 30), born: today(ctx),
     lin: opts.lin, kind: kt.kind, lineage: kt.lineage, bg: opts.bg, fate, traits: [],
-    base: { ...kt.stats }, points: 0, skills: { ...kt.skills }, lvl: 1, xp: 0, hp: 1,
+    base: { ...kt.stats }, points: 0, skills: { ...kt.skills }, hp: 1,
     m: { pressure: M.pressure.start, moral: M.moral.start, power: M.power.start },
     money: 150, inv: {}, eq: { weapon: "fists", armor: null, charm: null },
     city, home, loc: home, fac: null, rank: 0,
@@ -89,8 +89,8 @@ export function createCharacter(ctx, opts) {
     rk: { kind: 0, hunter: 0 }, facJoined: null, facWork: 0, heat: 0,
     edu: bg.edu ?? 1, eduProg: 0, job: null, cases: {}, board: [], havens: {}, car: null,
     beyond: null, threatLore: {}, arcs: {}, spouse: null, children: [], gen: opts.gen || 1,
-    // origins: paths walked, points to spend, ability cooldowns, ongoing bonds
-    paths: {}, pathPoints: 0, abil: {}, bonds: {},
+    // origins: ability cooldowns and ongoing bonds; the Becoming (play/becoming.js): depth, currents, aspects, prices
+    abil: {}, bonds: {}, ...freshBecoming(),
   };
   for (const k in bg.skills || {}) p.skills[k] = (p.skills[k] || 0) + bg.skills[k];
   for (const f of bg.flags || []) p.flags[f] = true;
@@ -147,7 +147,7 @@ function sources(ctx) {
     const it = data.ITEMS[p.eq[slot]];
     if (it) out.push({ mods: it.mods, def: it.def, resist: it.resist, flags: it.flags });
   }
-  out.push(...boughtNodes(ctx));
+  out.push(...heldParts(ctx));
   return out;
 }
 export const pmods = (ctx) => modsCache(ctx, sources);
@@ -188,7 +188,7 @@ export function odds(ctx, { stat: s, skill: sk, dc = 12, bonus = 0 }) {
 export function powersOf(ctx) {
   const p = P(ctx);
   const fromTraits = [p.fate, ...p.traits].flatMap((t) => ctx.data.TRAITS[t]?.powers || []);
-  const nodes = boughtNodes(ctx);
+  const nodes = heldParts(ctx);
   const list = [...kit(ctx).powers.filter((x) => x.lvl <= p.lvl), ...nodes.filter((n) => n.grant).map((n) => n.grant), ...fromTraits];
   const ups = nodes.filter((n) => n.upgrade);
   if (!ups.length) return list;
@@ -219,6 +219,8 @@ export function weakMult(ctx, type) {
   if (type === "sun" && hasFlag(ctx, "daywalk")) return 1;
   let m = kt.weak[type] ?? (dm?.as ? kt.weak[dm.as] : undefined) ?? 1;
   m *= kt.resist[type] ?? 1;
+  const pw = pmods(ctx).weak; // prices you've paid: new weaknesses
+  m *= 1 + (pw[type] ?? (dm?.as ? pw[dm.as] : 0) ?? 0);
   const r = pmods(ctx).resist[type] || 0;
   m *= 1 - Math.min(80, r) / 100;
   return m;
@@ -239,23 +241,7 @@ export function heal(ctx, n) { const p = P(ctx); const b = p.hp; p.hp = Math.min
 export function hurt(ctx, n) { const p = P(ctx); p.hp = Math.max(0, p.hp - Math.round(n)); return p.hp; }
 export function money(ctx, n) { const p = P(ctx); const v = n > 0 ? Math.round(n * (1 + pmods(ctx).cash / 100)) : n; p.money = Math.max(0, p.money + v); return v; }
 
-// ---------------- progression ----------------
-export function gainXP(ctx, n) {
-  const p = P(ctx);
-  const v = Math.round(n * (1 + pmods(ctx).xp / 100));
-  p.xp += v;
-  const before = powersOf(ctx).map((x) => x.id);
-  while (p.xp >= ctx.data.LEVEL_XP(p.lvl)) {
-    p.xp -= ctx.data.LEVEL_XP(p.lvl);
-    p.lvl++; p.pathPoints++;
-    if (p.lvl % 2 === 0) p.points++; // attributes every other level; paths every level
-    p.hp = maxHP(ctx);
-    journal(ctx, `You reach level ${p.lvl}. A path point to spend${p.lvl % 2 === 0 ? ", and an attribute point" : ""}.`, "good");
-    ctx.bus.emit("level", p.lvl);
-  }
-  for (const x of powersOf(ctx)) if (!before.includes(x.id)) journal(ctx, `New power: ${x.n}.`, "good");
-  return v;
-}
+// ---------------- progression: see play/becoming.js ----------------
 export function spendPoint(ctx, k) {
   const p = P(ctx);
   if (p.points <= 0 || !(k in p.base)) return false;
@@ -347,6 +333,7 @@ export function tally(ctx, k, n = 1) { const p = P(ctx); p.stats[k] = (p.stats[k
 // ---------------- NPC memory ----------------
 export function remember(ctx, n, v, note) {
   if (!n) return;
+  if (v > 0 && n.kind === "mortal" && hasFlag(ctx, "uncanny")) v *= 0.7; // Strange: ordinary people warm to you slowly
   const m = (n.mem.player ||= { v: 0, met: today(ctx), notes: [] });
   m.v = clamp(m.v + v, -100, 100);
   m.last = today(ctx);

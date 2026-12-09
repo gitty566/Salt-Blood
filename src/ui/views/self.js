@@ -9,15 +9,17 @@ import { travelCost } from "../../play/economy.js";
 import { playerPortrait, meterArt, linIcon, npcPortrait } from "../art.js";
 import { traitMods } from "./create.js";
 import { actBtn, section, pageHead, segs } from "./common.js";
-import { pathsOf, canBuy, buyNode, describeNode, NODE_COST, NODE_LVL } from "../../play/paths.js";
+import { becomingTab } from "./becoming.js";
+import { shaped, groovesSet, leanings } from "../../play/grooves.js";
+import { potency, drawsOf, ANCHOR_TYPES } from "../../play/anchors.js";
+import { need, depthFor } from "../../play/becoming.js";
 import { knownAbilities, abilityInfo, abilityOdds, BOND_TYPES } from "../../play/abilities.js";
 import { bondsOf } from "../../play/bonds.js";
 
-const TABS = [["sheet", "Sheet", "person"], ["paths", "Paths", "upgrade"], ["powers", "Powers", "sparkles"], ["gear", "Gear", "backpack"], ["life", "Life", "family-house"]];
+const TABS = [["sheet", "Sheet", "person"], ["becoming", "Becoming", "spiral-bottle"], ["powers", "Powers", "sparkles"], ["gear", "Gear", "backpack"], ["life", "Life", "family-house"]];
 
 function sheet(ctx) {
   const p = ctx.S.player, kt = kit(ctx), D = ctx.data;
-  const need = D.LEVEL_XP(p.lvl), xpNeed = Number.isFinite(need) ? need : null;
   const fate = D.TRAITS[p.fate];
   const stats = D.STAT_KEYS.map((k) => `<div class="attr"><div class="atn"><b>${esc(D.STATS[k].n)}</b><small>${esc(D.STATS[k].d)}</small></div><span class="av">${stat(ctx, k)}</span>${p.points ? btn("spend", k, "+", { cls: "sq sm", title: `Raise ${D.STATS[k].n}` }) : ""}</div>`).join("");
   const skills = Object.entries(D.SKILLS).map(([k, s]) => ({ k, s, v: skill(ctx, k) })).filter((x) => x.v > 0).map(({ s, v }) => `<span class="tchip" style="--rc:var(--acc2)" title="${esc(s.d)}">${esc(s.n)} ${v}</span>`).join("") || `<span class="dim">None yet.</span>`;
@@ -28,7 +30,7 @@ function sheet(ctx) {
     <div class="selfport frame">${playerPortrait(p, { tf: U.self.tf, scene: true, cls: "big" })}
       <div class="row center">${btn("selfTF", "", U.self.tf ? "The mask" : "What you are", { cls: "sm", icon: U.self.tf ? "domino-mask" : "beast-eye" })}</div></div>
     <div class="selfinfo">
-      <div class="stline"><span><b>${p.lvl}</b>level</span><span><b>${p.xp}</b>${xpNeed ? `/ ${xpNeed} ` : ""}xp</span><span><b>${p.hp}</b>/ ${maxHP(ctx)} health</span><span><b>$${p.money.toLocaleString()}</b></span>${p.points ? `<span class="good"><b>${p.points}</b>points to spend</span>` : ""}${p.pathPoints ? `<span class="good"><b>${p.pathPoints}</b>path point${p.pathPoints > 1 ? "s" : ""}</span>` : ""}</div>
+      <div class="stline"><span><b>${p.depth}</b>depth</span><span class="${p.turning ? "good" : ""}"><b>${p.turning ? "Now" : `${Math.min(99, Math.round((p.weight / need(ctx)) * 100))}%`}</b>${p.turning ? "a Turning waits" : "to the next Turning"}</span><span><b>${p.hp}</b>/ ${maxHP(ctx)} health</span><span><b>$${p.money.toLocaleString()}</b></span>${p.points ? `<span class="good"><b>${p.points}</b>points to spend</span>` : ""}</div>
       <div class="bigmeters">${meters}</div>
       ${fate ? `<div class="fatechip" style="--rc:var(--r-${fate.r})"><span class="trar">${esc(D.RARITY[fate.r].n)} fate</span> <b>${esc(fate.n)}</b> <span class="small dim">${esc(fate.d)}</span><div class="tmods">${esc(traitMods(fate))}</div></div>` : ""}
       ${p.traits.length ? `<div class="traitline">${p.traits.map((t) => `<span class="tchip" style="--rc:var(--r-${D.TRAITS[t]?.r || "C"})" title="${esc(D.TRAITS[t]?.d || "")}">${esc(D.TRAITS[t]?.n || t)}</span>`).join("")}</div>` : ""}
@@ -38,24 +40,16 @@ function sheet(ctx) {
     ${section("Standing", `<ul class="ladders">${lad}</ul>`)}`;
 }
 
-function paths(ctx) {
-  const p = ctx.S.player, kt = kit(ctx), D = ctx.data;
-  const col = (pa) => {
-    const got = p.paths[pa.id] || 0;
-    const nodes = pa.nodes.map((n, i) => {
-      const st = i < got ? "got" : i === got ? "next" : "later";
-      const why = st === "next" ? canBuy(ctx, pa.id) : null;
-      const lines = describeNode(D, n, kt).map((t) => `<li>${esc(t)}</li>`).join("");
-      const foot = st === "got" ? `<span class="chip good">Yours</span>`
-        : st === "next" ? (why === true ? btn("buyNode", pa.id, `Take it · ${NODE_COST[i]} pt${NODE_COST[i] > 1 ? "s" : ""}`, { cls: "sm pri", icon: "upgrade" }) : `<span class="small dim">${esc(why)}</span>`)
-        : `<span class="small dim">${NODE_COST[i]} pt${NODE_COST[i] > 1 ? "s" : ""}${NODE_LVL[i] > 1 ? ` · level ${NODE_LVL[i]}` : ""}</span>`;
-      return `<li class="pnode ${st}"><div class="pnh"><span class="pnum">${i + 1}</span><b>${esc(n.n)}</b></div>${n.d ? `<p>${esc(n.d)}</p>` : ""}<ul class="pfx">${lines}</ul><div class="pnf">${foot}</div></li>`;
-    }).join("");
-    return `<div class="pcol card"><h4 class="pch">${I(pa.icon || "upgrade")}<span><b>${esc(pa.n)}</b><small>${esc(pa.d || "")}</small></span><span class="pcount">${got}/5</span></h4><ol class="pnodes">${nodes}</ol></div>`;
-  };
-  const head = `<div class="pathhead"><div class="stline"><span class="${p.pathPoints ? "good" : ""}"><b>${p.pathPoints}</b>path point${p.pathPoints === 1 ? "" : "s"}</span><span><b>${p.lvl}</b>level</span></div>
-    <p class="dim small">One path point every level. Nodes are taken in order, and later ones need more points and a higher level. You can't walk every path to its end, so choose.</p></div>`;
-  return `${head}<div class="pathcols">${pathsOf(ctx).map(col).join("")}</div>`;
+/** the grooves an ability has set, and which way it leans toward the next */
+function grooveLine(ctx, a) {
+  const D = ctx.data, set = groovesSet(ctx, a.id), L = leanings(ctx, a);
+  const chips = set.map((pl) => `<span class="chip groove" title="${esc(D.POLES[pl].d)}">${esc(D.POLES[pl].n)}</span>`).join("");
+  const top = L.leans.find((x) => x.n >= 2);
+  const lean = L.next && top ? `<span class="small dim" title="${esc(D.AXIS_TEXT[top.ax])}">Leaning ${esc(D.POLES[top.pole].n)} (${Math.round(top.share * 100)}%) · ${L.uses}/${L.next} uses</span>`
+    : L.next ? `<span class="small dim">${L.uses}/${L.next} uses toward a groove</span>` : "";
+  const pot = potency(ctx, a), dr = drawsOf(ctx, a).map((t) => ANCHOR_TYPES[t].w).join(", ");
+  const held = pot > 1 ? `<span class="small good" title="Draws on ${esc(dr)}">${I("anchor")} ${Math.round((pot - 1) * 100)}% stronger from what you hold</span>` : `<span class="small dim" title="Bind people, mark ground or keep a haven to strengthen it">${I("anchor")} draws on ${esc(dr)}</span>`;
+  return `<div class="grooves">${chips}${lean}${held}</div>`;
 }
 
 function powers(ctx) {
@@ -63,17 +57,17 @@ function powers(ctx) {
   const have = new Set(powersOf(ctx).map((a) => a.id));
   const all = [...powersOf(ctx), ...kt.powers.filter((a) => !have.has(a.id))];
   const ab = knownAbilities(ctx).map((a) => {
-    const info = abilityInfo(ctx, a), od = abilityOdds(ctx, a);
-    return `<li class="card">${I(a.icon || "sparkles", "big")}<div><h4>${esc(a.n)}</h4>
-      <div class="small dim">${info.cost || "Free"}${a.cd ? ` · every ${a.cd} day${a.cd > 1 ? "s" : ""}` : ""}${a.night ? " · after dark" : ""}${a.loud ? ` · <span class="warn">loud</span>` : ""}${od != null ? ` · ${Math.round(od * 100)}%` : ""}${info.cd ? ` · <span class="warn">ready in ${info.cd}d</span>` : ""}</div>
-      ${a.d ? `<p>${esc(a.d)}</p>` : ""}</div></li>`;
+    const info = abilityInfo(ctx, a), od = abilityOdds(ctx, a), S = shaped(ctx, a).a;
+    return `<li class="card">${I(a.icon || "sparkles", "big")}<div><h4>${esc(info.n)}</h4>
+      <div class="small dim">${info.cost || "Free"}${S.cd ? ` · every ${S.cd} day${S.cd > 1 ? "s" : ""}` : ""}${a.night ? " · after dark" : ""}${S.loud ? ` · <span class="warn">loud</span>` : ""}${od != null ? ` · ${Math.round(od * 100)}%` : ""}${info.cd ? ` · <span class="warn">ready in ${info.cd}d</span>` : ""}</div>
+      ${a.d ? `<p>${esc(a.d)}</p>` : ""}${grooveLine(ctx, a)}</div></li>`;
   }).join("");
   const bonds = bondsOf(ctx).filter((b) => b.n).map((b) => { const T = BOND_TYPES[b.t] || { n: b.t, icon: "linked-rings" }; return `<li class="npc person">${npcPortrait(b.n)}<div class="pinfo"><b>${esc(b.n.name)}</b><div class="small dim">${I(T.icon)} ${esc(T.n)}${b.n.status === "dead" ? " · dead" : ""}</div></div></li>`; }).join("");
   const made = Object.values(ctx.S.world.npcs).filter((n) => n.sire === "you").map((n) => `<li class="npc person">${npcPortrait(n)}<div class="pinfo"><b>${esc(n.name)}</b><div class="small dim">${I("family-tree")} Yours, made${n.status === "dead" ? " · dead" : ""}</div></div></li>`).join("");
-  const world = `${section("Only you can do this", ab ? `<ul class="powerlist">${ab}</ul>` : `<p class="dim">Nothing yet. Your paths will teach you.</p>`)}${bonds || made ? section("Bound to you", `<ul class="people">${bonds}${made}</ul>`) : ""}`;
+  const world = `${section("Only you can do this", ab ? `<ul class="powerlist">${ab}</ul>` : `<p class="dim">Nothing yet. Your Turnings will teach you.</p>`)}${bonds || made ? section("Bound to you", `<ul class="people">${bonds}${made}</ul>`) : ""}`;
   return `${world}${section("In a fight", `<ul class="powerlist">${all.map((a) => {
     const got = have.has(a.id);
-    return `<li class="card ${got ? "" : "locked"}">${I(a.icon || "sparkles", "big")}<div><h4>${esc(a.n)}${a.up ? ` <small class="good">${"+".repeat(a.up)}</small>` : ""} ${got ? "" : `<small class="dim">level ${a.lvl}</small>`}</h4>
+    return `<li class="card ${got ? "" : "locked"}">${I(a.icon || "sparkles", "big")}<div><h4>${esc(a.n)}${a.up ? ` <small class="good">${"+".repeat(a.up)}</small>` : ""} ${got ? "" : `<small class="dim">at depth ${depthFor(a.lvl)}</small>`}</h4>
       <div class="small dim">${a.cost ? `${a.cost} ${esc(kt.names.power)}` : "Free"}${a.type ? ` · ${esc({ atk: "attack", heal: "healing", buff: "stance", ctrl: "control", util: "utility" }[a.type] || a.type)}` : ""}${a.loud ? ` · <span class="warn">loud</span>` : ""}${p.mast[a.id] ? ` · used ${p.mast[a.id]}×` : ""}</div>
       ${a.d ? `<p>${esc(a.d)}</p>` : ""}</div></li>`;
   }).join("")}</ul>`)}`;
@@ -103,7 +97,7 @@ function life(ctx) {
     ${section("Record", `<div class="stline">${Object.entries(p.stats).filter(([, v]) => v).map(([k, v]) => `<span><b>${v}</b>${esc(k)}</span>`).join("")}</div>`)}`;
 }
 
-const BODY = { sheet, paths, powers, gear, life };
+const BODY = { sheet, becoming: becomingTab, powers, gear, life };
 
 export function selfView(ctx) {
   const p = ctx.S.player, kt = kit(ctx);
@@ -116,6 +110,5 @@ export const selfHandlers = {
   selfTab: (t) => { U.self.tab = t; R(); },
   selfTF: () => { U.self.tf = !U.self.tf; R(); },
   spend: (k) => { if (spendPoint(U.ctx, k)) R(); },
-  buyNode: (pid) => { const r = buyNode(U.ctx, pid); if (r.ok) R(); },
 };
 void standing;

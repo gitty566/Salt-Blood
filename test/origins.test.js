@@ -5,8 +5,9 @@ import fs from "node:fs";
 import { DATA } from "../src/data/index.js";
 import { newGame, loadGame } from "../src/play/game.js";
 import { serialize } from "../src/core/save.js";
-import { pmods, powersOf, maxPower, stat, gainXP } from "../src/play/character.js";
-import { pathsFor, pathsOf, canBuy, buyNode, describeNode, NODE_COST } from "../src/play/paths.js";
+import { pmods, powersOf, maxPower, stat } from "../src/play/character.js";
+import { aspectsFor, describePart, heldParts } from "../src/play/becoming.js";
+import { invalidateMods } from "../src/core/mods.js";
 import { knownAbilities, abilityAvail, useAbility, targetsOf, turnNPC } from "../src/play/abilities.js";
 import { act } from "../src/play/actions.js";
 import { advanceTime } from "../src/sim/world.js";
@@ -18,29 +19,31 @@ import { active } from "../src/sim/util.js";
 const ICONS = JSON.parse(fs.readFileSync(new URL("../src/ui/assets/icons.json", import.meta.url), "utf8"));
 const game = (lin, seed = "o") => newGame(seed, { name: "Tess Vane", lin, bg: "drifter", city: "marrow" }, { warmup: 10 });
 const LINS = Object.entries(DATA.KINDS).flatMap(([k, K]) => Object.keys(K.lineages).map((l) => `${k}.${l}`));
-const covered = LINS.filter((lin) => DATA.PATHS[lin.split(".")[0]]);
+const covered = LINS.filter((lin) => DATA.BECOMING[lin.split(".")[0]]);
+/** grow an Aspect to n steps directly (tests) */
+const grow = (ctx, id, n) => { ctx.S.player.aspects[id] = n; invalidateMods(ctx); };
 
-test("every covered lineage walks three paths of five valid nodes", () => {
-  assert.equal(covered.length, LINS.length, "every lineage has paths");
+test("every lineage grows its Aspects, each four valid steps", () => {
+  assert.equal(covered.length, LINS.length, "every lineage has Aspects");
   for (const lin of covered) {
-    const ps = pathsFor(DATA, lin);
-    const want = lin.startsWith("crossing.") ? DATA.KINDS.crossing.lineages[lin.split(".")[1]].from.length + 1 : 3; // a three-parent Crossing walks four
-    assert.equal(ps.length, want, `${lin} has ${ps.length} paths`);
+    const as = aspectsFor(DATA, lin);
     const [k, l] = lin.split(".");
+    assert.ok(as.length >= 3, `${lin} has ${as.length} aspects`);
+    assert.ok(as.some((a) => a.lineage === l), `${lin} has its own Aspect`);
     const kinds = k === "crossing" ? [k, ...DATA.KINDS.crossing.lineages[l].from] : [k];
     const kt = { names: { pressure: "P", power: "W" }, powers: kinds.flatMap((x) => [...DATA.KITS[x].powers, ...Object.values(DATA.KITS[x].lineages).flatMap((L) => L.powers || [])]) };
-    for (const pa of ps) {
-      assert.equal(pa.nodes.length, 5, `${pa.id} nodes`);
-      assert.ok(ICONS[pa.icon], `${pa.id} icon ${pa.icon}`);
-      for (const n of pa.nodes) {
-        assert.ok(n.n, `${pa.id} node name`);
-        for (const k of Object.keys(n.mods || {})) assert.ok(DATA.STATS[k], `${pa.id}: stat ${k}`);
-        for (const k of Object.keys(n.skills || {})) assert.ok(DATA.SKILLS[k], `${pa.id}: skill ${k}`);
-        for (const k of Object.keys({ ...(n.resist || {}), ...(n.bonus?.dmgT || {}) })) assert.ok(DATA.DMG[k], `${pa.id}: damage type ${k}`);
-        if (n.upgrade) assert.ok(kt.powers.some((x) => x.id === n.upgrade.power), `${pa.id}: upgrades unknown power ${n.upgrade.power}`);
-        if (n.grant) { assert.ok(ICONS[n.grant.icon], `${pa.id}: grant icon ${n.grant.icon}`); assert.ok(n.grant.d); }
-        if (n.ability) assert.ok(DATA.ABILITIES[n.ability], `${pa.id}: ability ${n.ability}`);
-        assert.ok(describeNode(DATA, n, kt).length > 0, `${pa.id}/${n.n} does nothing`);
+    for (const a of as) {
+      assert.equal(a.steps.length, 4, `${a.id} steps`);
+      assert.ok(ICONS[a.icon], `${a.id} icon ${a.icon}`);
+      for (const s of a.steps) for (const n of s.parts) {
+        assert.ok(n.n, `${a.id} node name`);
+        for (const k of Object.keys(n.mods || {})) assert.ok(DATA.STATS[k], `${a.id}: stat ${k}`);
+        for (const k of Object.keys(n.skills || {})) assert.ok(DATA.SKILLS[k], `${a.id}: skill ${k}`);
+        for (const k of Object.keys({ ...(n.resist || {}), ...(n.bonus?.dmgT || {}) })) assert.ok(DATA.DMG[k], `${a.id}: damage type ${k}`);
+        if (n.upgrade) assert.ok(kt.powers.some((x) => x.id === n.upgrade.power), `${a.id}: upgrades unknown power ${n.upgrade.power}`);
+        if (n.grant) { assert.ok(ICONS[n.grant.icon], `${a.id}: grant icon ${n.grant.icon}`); assert.ok(n.grant.d); }
+        if (n.ability) assert.ok(DATA.ABILITIES[n.ability], `${a.id}: ability ${n.ability}`);
+        assert.ok(describePart(DATA, n, kt).length > 0, `${a.id}/${n.n} does nothing`);
       }
     }
   }
@@ -48,7 +51,8 @@ test("every covered lineage walks three paths of five valid nodes", () => {
 
 test("every ability is well formed and reachable", () => {
   const reach = new Set();
-  for (const lin of covered) for (const pa of pathsFor(DATA, lin)) for (const n of pa.nodes) if (n.ability) reach.add(n.ability);
+  for (const lin of covered) for (const a of aspectsFor(DATA, lin)) for (const st of a.steps) for (const n of st.parts) if (n.ability) reach.add(n.ability);
+  for (const c of Object.values(DATA.CONFLUENCES)) if (c.ability) reach.add(c.ability);
   for (const a of Object.values(DATA.ABILITIES)) {
     assert.ok(ICONS[a.icon], `${a.id} icon ${a.icon}`);
     assert.ok(["self", "here", "npc", "find"].includes(a.target), `${a.id} target`);
@@ -60,37 +64,13 @@ test("every ability is well formed and reachable", () => {
   }
 });
 
-test("buying nodes follows cost, order and level", () => {
+test("Aspect steps change mods, powers and meters", () => {
   const ctx = game("vampire.velvet"), p = ctx.S.player;
-  const [pa] = pathsOf(ctx);
-  assert.equal(p.pathPoints, 0);
-  assert.notEqual(canBuy(ctx, pa.id), true);
-  p.pathPoints = 10;
-  assert.equal(buyNode(ctx, pa.id).ok, true);
-  assert.equal(buyNode(ctx, pa.id).ok, true);
-  assert.match(canBuy(ctx, pa.id), /level 6/);
-  p.lvl = 6;
-  assert.equal(buyNode(ctx, pa.id).ok, true);
-  assert.equal(p.pathPoints, 10 - NODE_COST[0] - NODE_COST[1] - NODE_COST[2]);
-  assert.equal(p.paths[pa.id], 3);
-  assert.equal(buyNode(ctx, "nope").ok, false);
-});
-
-test("levels give path points every level and attribute points every other", () => {
-  const ctx = game("practitioner.paradigm"), p = ctx.S.player;
-  gainXP(ctx, 100000);
-  assert.equal(p.lvl, DATA.MAX_LEVEL);
-  assert.equal(p.pathPoints, DATA.MAX_LEVEL - 1);
-  assert.equal(p.points, Math.floor(DATA.MAX_LEVEL / 2));
-});
-
-test("nodes change mods, powers and meters", () => {
-  const ctx = game("vampire.velvet"), p = ctx.S.player;
-  p.lvl = 20; p.pathPoints = 30;
+  p.lvl = 20;
   const cha = stat(ctx, "cha"), pow = maxPower(ctx);
   const bite = powersOf(ctx).find((x) => x.id === "bite").pow;
-  for (let i = 0; i < 5; i++) { buyNode(ctx, "v_predator"); buyNode(ctx, "v_courtier"); buyNode(ctx, "v_velvet"); }
-  assert.equal(stat(ctx, "cha"), cha + 2); // Old Manners, Warmth
+  for (const id of ["v_predator", "v_courtier", "v_velvet"]) grow(ctx, id, 4);
+  assert.equal(stat(ctx, "cha"), cha + 2 + 2 + 2); // Old Manners and Warmth, and Courtier and Velvet each grow Charm twice
   assert.equal(maxPower(ctx), pow + 20);
   assert.ok(pmods(ctx).meter.pressureDaily < 0);
   const ps = powersOf(ctx);
@@ -101,8 +81,8 @@ test("nodes change mods, powers and meters", () => {
 
 test("abilities run on a seeded world: mark, bind, turn", () => {
   const ctx = game("practitioner.wardwright"), p = ctx.S.player;
-  p.lvl = 20; p.pathPoints = 30;
-  for (let i = 0; i < 3; i++) buyNode(ctx, "pr_warding");
+  p.lvl = 20;
+  grow(ctx, "pr_warding", 2);
   p.m.power = 100; p.money = 100;
   const d = ctx.S.player.loc.split("/")[0];
   let r;
@@ -133,15 +113,15 @@ test("bonds yield and break", () => {
   assert.equal(p.bonds[n.id], undefined);
 });
 
-test("paths, bonds and marks survive save and load", () => {
+test("Aspects, bonds and marks survive save and load", () => {
   const ctx = game("practitioner.hearthcraft"), p = ctx.S.player;
-  p.pathPoints = 2; buyNode(ctx, "pr_evocation"); buyNode(ctx, "pr_hearthcraft");
+  grow(ctx, "pr_evocation", 1); grow(ctx, "pr_hearthcraft", 1); p.depth = 2;
   ctx.S.world.marks["ward:x"] = { t: "ward", at: "x", by: "you", until: 999 };
   const a = serialize(ctx), b = serialize(loadGame(a));
   assert.equal(a, b);
   // an older save without the new fields loads with defaults
-  const old = JSON.parse(a); delete old.player.paths; delete old.player.pathPoints; delete old.player.bonds; delete old.world.marks; old.player.lvl = 5;
+  const old = JSON.parse(a); delete old.player.bonds; delete old.world.marks;
   const c = loadGame(old);
-  assert.equal(c.S.player.pathPoints, 4);
-  assert.deepEqual(c.S.player.paths, {});
+  assert.deepEqual(c.S.player.bonds, {});
+  assert.deepEqual(c.S.world.marks, {});
 });

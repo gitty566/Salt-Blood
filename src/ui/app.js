@@ -11,6 +11,7 @@ import { kit, maxHP, maxPower, here } from "../play/character.js";
 import { heirs, continueAs } from "../play/life.js";
 import { combatAct, setTarget, closeCombat } from "../play/combat.js";
 import { chooseStory, closeStory } from "../play/storylets.js";
+import { need } from "../play/becoming.js";
 import { saveSlot, loadSlot, exportCodePacked, importCodeAny, SAVE_PREFIX, storage, serialize } from "../core/save.js";
 import { dateText, moonPhase, SLOTS as SLOT_NAMES } from "../core/clock.js";
 import { meterArt, playerPortrait } from "./art.js";
@@ -92,7 +93,7 @@ function hud(ctx, p) {
   const where = p.beyond ? `${esc(DATA.REALMS[p.beyond.realm].n)}` : `${esc(h.place.n)} <span class="dim">· ${esc(h.d.n)}, ${esc(DATA.CITIES[p.city].n)}</span>`;
   return `<button type="button" class="hport" data-h="view" data-arg="self" data-k="hport" title="You">${playerPortrait(p, { crop: true, scene: false })}</button>
   <div class="hmain">
-    <div class="hname"><b>${esc(p.name)}</b><span class="hlvl">Level ${p.lvl}</span></div>
+    <div class="hname"><b>${esc(p.name)}</b><span class="hlvl${p.turning ? " turn" : ""}" title="${p.turning ? "A Turning is waiting for you" : `Depth ${p.depth}: ${Math.round(Math.min(1, p.weight / need(ctx)) * 100)}% of the way to your next Turning`}">Depth ${p.depth}<i class="hw"><i style="width:${(p.turning ? 100 : Math.min(100, (p.weight / need(ctx)) * 100)).toFixed(0)}%"></i></i></span></div>
     <div class="hwhere">${I(p.beyond ? "magic-portal" : "footprint")}<span>${where}</span></div>
     <div class="hhp" title="Health ${p.hp} / ${hpMax}"><span class="hpbar"><i style="width:${hpPct.toFixed(1)}%"></i></span><span class="hpv">${p.hp}<small>/${hpMax}</small></span></div>
   </div>
@@ -175,7 +176,7 @@ function deathScreen() {
   return `<section class="screen on deathscr"><div class="death frame">
     <div class="dt">${I("tombstone", "huge")}</div><h2>${esc(p.name)}</h2>
     <p class="dim">${esc(p.dead?.cause || p.dead || "Dead")}. ${dayN(ctx, ctx.S.time.day)} in ${esc(DATA.CITIES[p.city].n)}.</p>
-    <p>${p.stats.kills} killed · ${p.stats.wins} fights won · level ${p.lvl}</p>
+    <p>${p.stats.kills} killed · ${p.stats.wins} fights won · ${p.depth} Turning${p.depth === 1 ? "" : "s"} taken</p>
     ${hs.length ? `<h3>Someone carries the name</h3>${hs.map((n) => btn("heir", n.id, `Continue as ${esc(n.name)} <small>${n.age}</small>`, { cls: "big", icon: "family-tree" })).join("")}` : ""}
     ${btn("newlife", "", "Begin a new life", { cls: "big pri", icon: "sands-of-time" })}
     ${btn("totitle", "", "Title screen", { cls: "ghost" })}

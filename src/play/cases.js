@@ -8,7 +8,8 @@ import { whereIs } from "../sim/npcs.js";
 import { minionsOf } from "../sim/threats.js";
 import { raiseStrain, lowerStrain } from "../sim/veil.js";
 import { startCombat } from "./combat.js";
-import { P, check, gainXP, money, deed, journal, tally, here } from "./character.js";
+import { stir } from "./becoming.js";
+import { P, check, money, deed, journal, tally, here } from "./character.js";
 
 const MAX_OPEN = 3;
 const DARK = ["victim", "omen", "death"];
@@ -81,7 +82,7 @@ export function investigate(ctx, id) {
   const r = check(ctx, { stat: "wit", skill: "investigation", dc: 11 + c.clues });
   if (r.ok) {
     c.clues++;
-    gainXP(ctx, 10);
+    stir(ctx, 10, "lore");
     return { text: `A clue: ${ctx.data.CASE_SIGNS[c.kind][c.clues - 1]}${c.clues >= 3 && c.culprit.npc ? ` And a name: ${N(ctx, c.culprit.npc)?.name}.` : ""}` };
   }
   // the culprit may notice you asking around
@@ -112,7 +113,7 @@ export function solve(ctx, id, guess) {
   const foe = confrontFoe(ctx, c);
   if (!foe) {
     close(ctx, c, "beaten");
-    gainXP(ctx, 20);
+    stir(ctx, 20, { lore: 2, ward: 1 });
     return { text: "You were right, but someone got there first. The killing has stopped, anyway." };
   }
   if (foe.npc) { const loc = whereIs(ctx, N(ctx, foe.npc)); if (loc) p.loc = loc.endsWith("/*") ? `${loc.split("/")[0]}/${D(ctx, loc.split("/")[0]).places[0].id}` : loc; }
@@ -146,7 +147,7 @@ function onCombatEnd(ctx, cb) {
   if (c.culprit.npc && alive(n) && n.status !== "wounded") return;
   close(ctx, c, "solved");
   tally(ctx, "cases");
-  gainXP(ctx, 40 + c.clues * 10);
+  stir(ctx, 40 + c.clues * 10, { lore: 2, ward: 1 });
   const pay = money(ctx, ctx.rng.int(60, 160));
   lowerStrain(ctx, c.d, 5);
   for (const [f, v] of Object.entries(ctx.data.CASE_PATRONS)) deed(ctx, f, v, `Closed a case in ${dName(ctx, c.d)}`, { spread: false });

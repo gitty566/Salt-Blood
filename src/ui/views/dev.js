@@ -3,7 +3,9 @@
 // inspector and state tools (snapshots, rewind, console). Opened with ` or the
 // Dev button once Developer mode is on in Settings (or the page has ?dev).
 
-import { pathsOf } from "../../play/paths.js";
+import { knownAbilities } from "../../play/abilities.js";
+import { anchorsWeek } from "../../play/anchors.js";
+import { aspectsOf, stir, tierOf, need, takeShaping, buildOffers } from "../../play/becoming.js";
 import { invalidateMods } from "../../core/mods.js";
 import { U, R, P } from "../state.js";
 import { esc, btn, toast, att } from "../dom.js";
@@ -16,7 +18,7 @@ import { edgesOf } from "../../sim/relations.js";
 import { advanceTime } from "../../sim/world.js";
 import { cast, openStorylet } from "../../play/storylets.js";
 import { COND } from "../../play/effects.js";
-import { gainXP, heal, maxHP, maxPower, money, meter, deed, remember, standing, joinFaction } from "../../play/character.js";
+import { heal, maxHP, maxPower, money, meter, deed, remember, standing, joinFaction } from "../../play/character.js";
 import { combatAct } from "../../play/combat.js";
 import { serialize } from "../../core/save.js";
 import { loadGame } from "../../play/game.js";
@@ -52,9 +54,9 @@ function cheats(ctx, d) {
   const facs = DATA.FACTION_IDS.map((f) => `<option value="${f}" ${d.fac === f ? "selected" : ""}>${esc(DATA.FACTIONS[f].n)} (${Math.round(standing(ctx, f))})</option>`).join("");
   const b = (h, arg, l) => btn(h, arg, l, { cls: "sm" });
   return `${shead("You")}
-    <div class="devrow">${b("devCheat", "money", "+$1,000")}${b("devCheat", "xp", "+200 XP")}${b("devCheat", "heal", "Full health")}${b("devCheat", "calm", "Pressure 0")}${b("devCheat", "power", "Full power")}${b("devCheat", "moral", "Conscience +20")}${b("devCheat", "points", "+3 points")}</div>
-    ${shead("Origins")}
-    <div class="devrow">${b("devCheat", "pathpts", "+5 path points")}${b("devCheat", "allnodes", "Unlock every node")}${b("devCheat", "cooldowns", "Reset ability cooldowns")}${b("devCheat", "lvl20", "Level 20")}</div>
+    <div class="devrow">${b("devCheat", "money", "+$1,000")}${b("devCheat", "xp", "+200 residue")}${b("devCheat", "heal", "Full health")}${b("devCheat", "calm", "Pressure 0")}${b("devCheat", "power", "Full power")}${b("devCheat", "moral", "Conscience +20")}${b("devCheat", "points", "+3 points")}</div>
+    ${shead("The Becoming")}
+    <div class="devrow">${b("devCheat", "turnnow", "A Turning, now")}${b("devCheat", "shape", "Take a Shaping")}${b("devCheat", "allnodes", "Every Aspect, full")}${b("devCheat", "cooldowns", "Reset ability cooldowns")}${b("devCheat", "depth16", "Depth 16")}${b("devCheat", "grooves", "Groove every ability")}${b("devCheat", "sever", "Send a crew after an anchor")}</div>
     ${shead("Go anywhere")}
     <select class="devsel" data-c="devGo" data-k="devgo" aria-label="Teleport">${places.join("")}</select>
     ${shead("Time (the world runs; you don't act)")}
@@ -198,16 +200,19 @@ export function devHandlers({ enterGame, after }) {
     devCheat: (k) => {
       const c = ctx(), p = P();
       if (k === "money") money(c, 1000);
-      else if (k === "xp") gainXP(c, 200);
+      else if (k === "xp") stir(c, 200, null);
       else if (k === "heal") heal(c, maxHP(c));
       else if (k === "calm") meter(c, "pressure", -999);
       else if (k === "power") meter(c, "power", maxPower(c));
       else if (k === "moral") meter(c, "moral", 20);
       else if (k === "points") p.points += 3;
-      else if (k === "pathpts") p.pathPoints += 5;
-      else if (k === "allnodes") { for (const pa of pathsOf(c)) p.paths[pa.id] = pa.nodes.length; invalidateMods(c); }
+      else if (k === "turnnow") { p.weight = Math.max(p.weight, need(c)); p.turnQuiet = 0; p.turning = { since: c.S.time.day }; }
+      else if (k === "shape") { const o = buildOffers(c)[0]; if (o) takeShaping(c, o); }
+      else if (k === "allnodes") { for (const a of aspectsOf(c)) p.aspects[a.id] = 4; p.depth = Math.max(p.depth, Object.values(p.aspects).reduce((s, v) => s + v, 0)); p.lvl = tierOf(p.depth); invalidateMods(c); }
       else if (k === "cooldowns") p.abil = {};
-      else if (k === "lvl20") { p.lvl = DATA.MAX_LEVEL; p.xp = 0; }
+      else if (k === "sever") { const L = c.S.world.factions.lantern.ledger; const v = L.v; L.v = -80; for (let i = 0; i < 30 && !Object.values(c.S.world.ops).some((o) => o.type === "sever"); i++) anchorsWeek(c); L.v = v; }
+      else if (k === "grooves") { const AX = Object.values(DATA.AXES); for (const ab of knownAbilities(c)) { const g = (p.grooves[ab.id] ||= { u: 6, l: {}, set: [] }); if (!g.set.length) g.set.push(c.rng.pick(AX)[c.rng.int(0, 1)]); } }
+      else if (k === "depth16") { p.depth = 16; p.lvl = tierOf(16); invalidateMods(c); }
       else if (k === "join") { if (!d().fac) return toast("Pick a faction first."); joinFaction(c, d().fac); }
       else if (k === "meet") { for (const n of Object.values(c.S.world.npcs)) if (active(n) && n.city === p.city) remember(c, n, 0, null); }
       else if (k === "endfight") { const cb = c.S.combat; if (!cb || cb.over) return toast("No fight."); for (const f of cb.foes) { f.hp = 0; if (f.only) f.lastType = f.only[0]; } combatAct(c, "wait"); }

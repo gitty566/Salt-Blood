@@ -9,8 +9,9 @@ import { N, today, alive, active } from "../sim/util.js";
 import { createNPC } from "../sim/npcs.js";
 import { relate, relOf, edgesOf } from "../sim/relations.js";
 import { lowerStrain } from "../sim/veil.js";
+import { stir } from "./becoming.js";
 import {
-  P, here, check, money, meter, gainXP, give, journal, remember, opinion, hasFlag, createCharacter, allStanding, deed,
+  P, here, check, money, meter, give, journal, remember, opinion, hasFlag, createCharacter, allStanding, deed,
 } from "./character.js";
 import { invalidateMods } from "../core/mods.js";
 
@@ -57,7 +58,7 @@ export function workShift(ctx) {
   j.perf += r.ok ? (r.crit ? 3 : 2) : 0;
   j.shifts++; j.last = today(ctx);
   const pay = money(ctx, Math.round(J.pay[j.lvl] * (1 + (J.perk.cash || 0) / 100) * (r.ok ? 1 : 0.8)));
-  gainXP(ctx, 6 + j.lvl * 2);
+  stir(ctx, 6 + j.lvl * 2, "word");
   if (J.perk.pressure) meter(ctx, "pressure", J.perk.pressure);
   if (J.perk.moral) meter(ctx, "moral", J.perk.moral * 0.5);
   if (J.perk.bodies && ["ravenous"].includes(p.kind)) meter(ctx, "pressure", -8);
@@ -92,7 +93,7 @@ export function takeClass(ctx) {
   const p = P(ctx), E = ctx.data.EDU[p.edu + 1];
   money(ctx, -E.cost);
   p.eduProg++;
-  gainXP(ctx, 6);
+  stir(ctx, 6, "lore");
   if (p.eduProg >= E.shifts) { p.edu++; p.eduProg = 0; return { text: `You graduate: ${E.n}.` }; }
   return { text: `Classes. ${E.shifts - p.eduProg} more to go for your ${E.n.toLowerCase()}.` };
 }

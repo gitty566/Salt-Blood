@@ -6,7 +6,8 @@
 import { facName } from "../sim/util.js";
 import { endThreat } from "../sim/threats.js";
 import { startCombat } from "./combat.js";
-import { P, here, gainXP, money, deed, journal, tally, give } from "./character.js";
+import { stir } from "./becoming.js";
+import { P, here, money, deed, journal, tally, give } from "./character.js";
 
 export const LORE_NEEDED = 3;
 export const threatLore = (ctx, id) => P(ctx).threatLore[id] || 0;
@@ -44,7 +45,7 @@ function onCombatEnd(ctx, cb) {
   if (!th?.active) return;
   endThreat(ctx, th, { by: "you" });
   tally(ctx, "threats");
-  gainXP(ctx, 300);
+  stir(ctx, 300, { blood: 2, ward: 2, spectacle: 1 });
   const pay = money(ctx, 500);
   give(ctx, "grace_ash");
   for (const f of ctx.data.FACTION_IDS) if (ctx.data.FACTIONS[f].opposes.includes(T.pressure)) deed(ctx, f, 15, `Ended ${T.n}`, { spread: false });

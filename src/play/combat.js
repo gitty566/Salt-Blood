@@ -11,8 +11,9 @@ import { N, F, D, today, alive, active, facName, record } from "../sim/util.js";
 import { killNPC, woundNPC, presentAt } from "../sim/npcs.js";
 import { raiseStrain } from "../sim/veil.js";
 import { markAt, clearMark } from "../sim/marks.js";
+import { stir } from "./becoming.js";
 import {
-  P, kit, stat, maxHP, pmods, powersOf, weakMult, weapon, meter, heal, hurt, money, gainXP, give, take,
+  P, kit, stat, maxHP, pmods, powersOf, weakMult, weapon, meter, heal, hurt, money, give, take,
   deed, remember, journal, here, hasFlag, standing, moonState, skill,
 } from "./character.js";
 
@@ -439,8 +440,13 @@ function endCombat(ctx, result) {
       if (f.npc) settleNPC(ctx, f);
       else if (!f.driven) p.stats.kills++;
     }
-    gx = gainXP(ctx, gx); cash = money(ctx, cash);
-    c.summary = `+${gx} XP${cash ? `, +$${cash}` : ""}${drops.length ? `. Took: ${drops.join(", ")}` : ""}`;
+    // what the fight fed: blood, always; mercy when you let them go; ruin when someone who could have walked away didn't
+    const cur = { blood: 3 };
+    if (c.foes.some((f) => f.driven)) cur.ward = 1;
+    if (c.spec.lethal && c.foes.some((f) => f.npc && f.gone)) cur.ruin = 1;
+    if (p.beyond || c.spec.tag?.beyond) cur.wild = 1.5;
+    gx = Math.round(gx); stir(ctx, gx, cur); cash = money(ctx, cash);
+    c.summary = `${gx ? `It feeds your Blood (+${gx})` : "It's over"}${cash ? `, +$${cash}` : ""}${drops.length ? `. Took: ${drops.join(", ")}` : ""}`;
     if (result === "win" && c.spec.onWin.length) applyFx(ctx, c.spec.onWin, c.spec.scope);
   } else if (result === "ko") {
     p.hp = Math.max(1, Math.round(maxHP(ctx) * 0.25));

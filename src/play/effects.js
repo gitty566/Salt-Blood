@@ -16,9 +16,11 @@ import { clamp, nextId } from "../core/state.js";
 import { moonPhase, isNight } from "../core/clock.js";
 import { F, N, D, today, alive, active, atWar, hostile, ctl, topController } from "../sim/util.js";
 import { relate } from "../sim/relations.js";
+import { presentAt } from "../sim/npcs.js";
 import { level } from "../sim/veil.js";
+import { stir, inferCurrents } from "./becoming.js";
 import {
-  P, kit, meter, heal, hurt, money, gainXP, give, take, deed, remember, addTrait, journal, here, has, standing, stat, skill, hasFlag, joinFaction, tally,
+  P, kit, meter, heal, hurt, money, give, take, deed, remember, addTrait, journal, here, has, standing, stat, skill, hasFlag, joinFaction, tally,
 } from "./character.js";
 
 let done = false;
@@ -27,7 +29,8 @@ export function registerPlayFx() {
   done = true;
   registerFx("money", (ctx, e) => money(ctx, e.v));
   registerFx("hp", (ctx, e) => (e.v >= 0 ? heal(ctx, e.v) : P(ctx).hp > 1 && hurt(ctx, Math.min(-e.v, P(ctx).hp - 1))));
-  registerFx("xp", (ctx, e) => gainXP(ctx, e.v));
+  // a deed: residue for the Becoming. Without `cur`, the rest of the outcome says what it fed
+  registerFx("xp", (ctx, e, scope, list) => stir(ctx, e.v, e.cur || inferCurrents(list)));
   registerFx("meter", (ctx, e) => meter(ctx, e.k, e.v));
   registerFx("item", (ctx, e) => give(ctx, e.id, e.n || 1));
   registerFx("takeItem", (ctx, e) => take(ctx, e.id, e.n || 1));
@@ -59,7 +62,7 @@ export function registerPlayFx() {
   registerFx("opBoost", (ctx, e) => { const o = ctx.S.world.ops[e.o]; if (o) { o.boost = (o.boost || 1) * e.m; if (e.you) o.you = e.you; } });
   registerFx("rumor", (ctx, e) => {
     const h = here(ctx);
-    ctx.S.world.rumors.push({ id: nextId(ctx.S, "r"), day: today(ctx), city: P(ctx).city, d: e.d || h.dId, t: "story", text: e.text, rel: e.rel ?? 0.7, true: true, heat: 15, facs: e.facs || [], npcs: e.npcs || [] });
+    ctx.S.world.rumors.push({ id: nextId(ctx.S, "r"), day: today(ctx), city: P(ctx).city, d: e.d || h.dId, t: "story", text: e.text, rel: e.rel ?? 0.7, true: true, heat: 15, facs: e.facs || [], npcs: e.npcs || [], ...(e.about ? { about: e.about } : {}) });
   });
 }
 
@@ -110,8 +113,19 @@ export const COND = {
   arcGone: (ctx, c) => { const a = P(ctx).arcs[c.id]; return !!a && !a.done && !!a.npc && !active(N(ctx, a.npc)); },
   // arc stage: { q: "arc", id, stage } (stage omitted: the arc hasn't started); { q: "arc", id, done: true }
   arc: (ctx, c) => { const a = P(ctx).arcs[c.id]; if (c.done) return !!a?.done; if (c.stage === undefined) return !a; return !!a && !a.done && a.stage === c.stage && today(ctx) - (a.at ?? a.since) >= (c.wait ?? 0); },
-  // origins: { q: "path", id, gte } nodes bought on a path
-  path: (ctx, c) => (P(ctx).paths?.[c.id] || 0) >= (c.gte ?? 1),
+  // { q: "path", id, gte } nodes on an old path: the Aspect it became, where step 1 held the first two nodes
+  path: (ctx, c) => (P(ctx).aspects?.[c.id] || 0) >= Math.max(1, (c.gte ?? 1) - 1),
+  // the Becoming: { q: "aspect", id, gte } steps taken · { q: "depth", gte } Turnings taken · { q: "current", k, gte } lifetime residue
+  aspect: (ctx, c) => (P(ctx).aspects?.[c.id] || 0) >= (c.gte ?? 1),
+  depth: (ctx, c) => cmp(P(ctx).depth || 0, c),
+  current: (ctx, c) => cmp(P(ctx).cur?.[c.k] || 0, c),
+  // where you are: home (or a haven of yours), alone (nobody here but your party), the time of day, a moon worth seeing by
+  athome: (ctx) => { const p = P(ctx); return !p.beyond && (p.loc === p.home || !!p.havens?.[p.loc]); },
+  alone: (ctx) => { const p = P(ctx); return !p.beyond && !presentAt(ctx, p.loc, ctx.S.time.slot).some((n) => !p.party.includes(n.id)); },
+  slot: (ctx, c) => c.in.includes(ctx.S.time.slot),
+  moonLit: (ctx) => { const i = moonPhase(ctx.S.time.day, ctx.S.time.moonOff || 0).idx; return i >= 2 && i <= 6; },
+  // { q: "bondHere", t } someone bound to you (of a type) is here with you
+  bondHere: (ctx, c) => { const p = P(ctx); return presentAt(ctx, p.loc, ctx.S.time.slot).concat(p.party.map((id) => N(ctx, id)).filter(Boolean)).some((n) => p.bonds?.[n.id] && (!c.t || p.bonds[n.id].t === c.t)); },
   // { q: "bond", t?, n? ("$role") } you hold a bond (of a type, or over someone); { count: {gte} }
   bond: (ctx, c, scope) => {
     const bs = Object.entries(P(ctx).bonds || {}).filter(([id, b]) => (!c.t || b.t === c.t) && (!c.n || id === val(c.n, scope)));

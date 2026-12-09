@@ -6,6 +6,7 @@ import { today, facName } from "../sim/util.js";
 import { invalidateMods } from "../core/mods.js";
 import { COND, testAll } from "./effects.js";
 import { P, standing, journal } from "./character.js";
+import { depthFor } from "./becoming.js";
 
 const STAT_WORD = {
   kills: "kills", feeds: "feedings", wins: "fights won", cases: "cases closed", bounties: "bounties brought in", rites: "rites worked",
@@ -19,7 +20,8 @@ export function reqText(ctx, c) {
   let text;
   switch (c.q) {
     case "tally": text = have(P(ctx).stats[c.k] || 0, c.gte, STAT_WORD[c.k] || c.k); break;
-    case "lvl": text = `reach level ${c.gte}`; break;
+    case "lvl": text = `reach depth ${depthFor(c.gte)} (${P(ctx).depth} now)`; break;
+    case "depth": text = `reach depth ${c.gte} (${P(ctx).depth} now)`; break;
     case "standing": text = `${c.gte} standing with ${facName(ctx, c.f)} (now ${standing(ctx, c.f)})`; break;
     case "member": text = `join ${facName(ctx, c.f)}`; break;
     case "party": text = `${c.gte} companion${c.gte > 1 ? "s" : ""} at your side`; break;
@@ -44,7 +46,7 @@ export function factionReqs(ctx) {
     { text: `${R.standing} standing with ${facName(ctx, p.fac)} (now ${standing(ctx, p.fac)})`, ok: standing(ctx, p.fac) >= R.standing },
     { text: `${Math.min(days, R.days)} / ${R.days} days in their service`, ok: days >= R.days },
     { text: `${Math.min(p.facWork, R.deeds)} / ${R.deeds} things done for them`, ok: p.facWork >= R.deeds },
-    { text: `reach level ${R.lvl}`, ok: p.lvl >= R.lvl },
+    { text: `reach depth ${depthFor(R.lvl)} (${p.depth} now)`, ok: p.lvl >= R.lvl },
   ];
   if (R.trial) out.push({ text: "pass their trial", ok: !!p.flags[trialFlag(p.fac, p.rank + 1)], trial: true });
   return out;

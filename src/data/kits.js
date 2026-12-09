@@ -364,5 +364,3 @@ export const KITS = {
 };
 
 /** XP needed to go from `lvl` to lvl+1 */
-export const MAX_LEVEL = 20;
-export const LEVEL_XP = (lvl) => (lvl >= MAX_LEVEL ? Infinity : Math.round(40 * lvl ** 1.4));

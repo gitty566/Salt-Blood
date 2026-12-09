@@ -31,7 +31,7 @@ export function applyFx(ctx, list, scope = {}) {
     const e = {};
     for (const k in raw) e[k] = resolve(raw[k], scope);
     if (e.p != null && !ctx.rng.chance(e.p)) continue; // optional probability
-    h(ctx, e, scope);
+    h(ctx, e, scope, list);
     ran.push(e);
   }
   return ran;

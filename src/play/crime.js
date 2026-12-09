@@ -7,7 +7,8 @@ import { N, F, D, today, active, npcs, hostile, ctl, facName, addTension } from 
 import { shiftControl } from "../sim/districts.js";
 import { whereIs } from "../sim/npcs.js";
 import { startCombat } from "./combat.js";
-import { P, check, odds, money, deed, journal, tally, meter, gainXP, standing, here } from "./character.js";
+import { stir } from "./becoming.js";
+import { P, check, odds, money, deed, journal, tally, meter, standing, here } from "./character.js";
 
 export const crimeFacs = (ctx) => ctx.data.FACTION_IDS.filter((f) => ctx.data.FACTIONS[f].crime && F(ctx, f).alive);
 
@@ -77,7 +78,7 @@ function finish(ctx, J, f, dId) {
   heat(ctx, J.heat);
   if (J.moral) meter(ctx, "moral", -J.moral);
   tally(ctx, "crimes");
-  gainXP(ctx, 8 + J.resp * 2);
+  stir(ctx, 8 + J.resp * 2, J.moral ? { appetite: 1, ruin: 1, veil: 1 } : { appetite: 1, veil: 1, word: 1 });
   if (J.control) shiftControl(ctx, dId, f, 2);
   F(ctx, f).res.wealth = Math.min(100, F(ctx, f).res.wealth + 0.5);
   if (J.hurts) { const rival = crimeFacs(ctx).find((g) => g !== f && hostile(ctx, f, g)); if (rival) F(ctx, rival).res.wealth = Math.max(0, F(ctx, rival).res.wealth - 1); }

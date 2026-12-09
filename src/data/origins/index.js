@@ -1,9 +1,8 @@
-// Origins: progression paths and world abilities for every kind and lineage.
+// Origins: the original paths and world abilities for every kind and lineage.
 // One file per kind holds its two kind paths, its lineage paths and its
-// abilities, so a kind can be read (and written) in one place.
+// abilities. data/becoming/ turns each path into an Aspect of four steps.
 //
-// Path: { id, n, d, icon, nodes: [5 nodes] }. Node costs and level gates are
-// fixed by position (play/paths.js NODE_COST / NODE_LVL).
+// Path: { id, n, d, icon, nodes: [5 nodes] }.
 // Node: { n, d, mods, skills, hp, def, flags, resist, bonus, meter, upgrade:{power, pow, cost, fx, loud}, grant: power, ability: id }
 // Ability: see play/abilities.js.
 

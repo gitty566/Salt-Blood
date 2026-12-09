@@ -23,6 +23,7 @@ import { relOf } from "../sim/relations.js";
 import { P, here, check, odds, standing, journal, money, meter, opinion } from "./character.js";
 import { testAll } from "./effects.js";
 import { startCombat } from "./combat.js";
+import { chooseTurning } from "./becoming.js";
 
 const S_ = (ctx) => ctx.S.story;
 
@@ -100,7 +101,7 @@ function castFaction(ctx, r, scope) {
 function castOp(ctx, r) {
   const p = P(ctx), h = here(ctx);
   const pool = Object.values(ctx.S.world.ops).filter((o) => o.city === p.city && (!r.where || r.where !== "district" || o.d === h.dId)
-    && (!r.type || r.type.includes(o.type)) && (!r.fac || r.fac.includes(o.fac)) && o.fac !== p.fac);
+    && (r.type ? r.type.includes(o.type) : o.type !== "sever") && (!r.fac || r.fac.includes(o.fac)) && o.fac !== p.fac);
   return ctx.rng.pick(pool) || null;
 }
 
@@ -163,7 +164,7 @@ function fillRaw(ctx, text, scope) {
     if (op) {
       if (attr === "d") return D(ctx, op.d).n;
       if (attr === "fac") return facName(ctx, op.fac);
-      if (attr === "target") return op.target ? (N(ctx, op.target)?.name || facName(ctx, op.target)) : "open ground";
+      if (attr === "target") return op.anchorName || (op.target ? (N(ctx, op.target)?.name || facName(ctx, op.target)) : "open ground");
       return op.type;
     }
     const th = ctx.S.world.threats[v];
@@ -220,6 +221,7 @@ function refreshChoices(ctx) {
 /** pick a choice; returns the storylet state (result text set, or a fight started) */
 export function chooseStory(ctx, i) {
   const st = S_(ctx); if (!st || st.done) return st;
+  if (st.turning) return chooseTurning(ctx, i);
   if (i === -1) { st.result = "You leave it."; st.done = true; return st; }
   const s = ctx.data.STORYLETS[st.id], c = s.choices[i];
   if (!c || !st.choices.find((x) => x.i === i)?.ok) return st;

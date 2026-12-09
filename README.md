@@ -11,7 +11,7 @@
   <a href="#how-to-play"><b>Play it</b></a> ·
   <a href="#the-hush">The World</a> ·
   <a href="#origins">Origins</a> ·
-  <a href="#paths--abilities">Paths</a> ·
+  <a href="#the-becoming">The Becoming</a> ·
   <a href="#a-living-world">Living World</a> ·
   <a href="#factions">Factions</a> ·
   <a href="#the-cities">Cities</a> ·
@@ -28,8 +28,8 @@
 There are no scripted chapters. What happens comes from the simulation, from 160+ storylets that react to what's going on around you, and from what you choose to do with your nature.
 
 <table>
-  <tr><td><b>14</b> kinds · <b>58</b> lineages</td><td><b>84</b> progression paths · <b>420</b> path nodes</td></tr>
-  <tr><td><b>98</b> origin abilities</td><td><b>24</b> factions in <b>6</b> blocs</td></tr>
+  <tr><td><b>14</b> kinds · <b>58</b> lineages</td><td><b>112</b> Aspects · <b>127</b> prices · <b>42</b> Confluences</td></tr>
+  <tr><td><b>146</b> origin abilities</td><td><b>24</b> factions in <b>6</b> blocs</td></tr>
   <tr><td><b>4</b> cities · <b>27</b> simulated districts</td><td><b>5</b> realms of the Beyond</td></tr>
   <tr><td><b>8</b> threats with their own agendas</td><td><b>162</b> storylets · <b>72</b> items · <b>81</b> enemy types</td></tr>
 </table>
@@ -90,26 +90,64 @@ Every kind runs on three meters: a **pressure** that builds and has to be releas
 | **Mythborn** | Phoenix · Wyrm · Hellhound | **Let the Legend Spread**: let someone glimpse you. The story spreads, and stories feed you. |
 | **Crossing** | Bloodmoon · Hexblood · Wolfwitch · Triune · Chimera | **Stabilize**, plus the starting ability of each parent kind. |
 
-**Crossings** are two (or three) kinds in one body. They take the starting ability and one kind path from each parent, add a lineage path of their own, and carry an **Instability** meter fed by both parents' pressures. Mythborn and the Triune start locked. Turn on *Unlock every kind and lineage* in Settings to play them from the start.
+**Crossings** are two (or three) kinds in one body. They take the starting ability and one kind Aspect from each parent, add Aspects of their own, and carry an **Instability** meter fed by both parents' pressures. Mythborn and the Triune start locked. Turn on *Unlock every kind and lineage* in Settings to play them from the start.
 
 ---
 
-<a id="paths--abilities"></a>
-<img src="docs/readme/paths.webp" alt="Paths & Abilities" width="100%">
+<a id="the-becoming"></a>
+<img src="docs/readme/becoming.webp" alt="The Becoming" width="100%">
 
-You level up to **20** over roughly a year of in-game time. Every level gives you a **path point**. Every character has three paths: two shared by their kind (Vampires walk *Predator* and *Courtier*, Werewolves *Fang* and *Moon*) and one unique to their lineage.
+There are no levels and no XP. **What you do is what changes you.**
 
-| Node | Cost | Needs level | Usually gives |
-|:---:|:---:|:---:|---|
-| 1 | 1 pt | — | an attribute, a skill or a bonus |
-| 2 | 1 pt | — | a stronger, cheaper version of one of your powers |
-| 3 | 2 pts | 6 | **a world ability** (on your lineage path, its signature) |
-| 4 | 2 pts | 10 | a bigger power upgrade, or a change to how your meters behave |
-| 5 | 3 pts | 14 | a capstone: a new power or a strong ability |
+**Currents.** Everything you do feeds one or more of ten Currents:
 
-Walking all three paths to the end costs 27 points, and you'll only earn 19, so two characters of the same lineage can play very differently.
+| Current | Fed by |
+|---|---|
+| **Blood** | fights won, kills, intimidation |
+| **Appetite** | feeding, indulging, taking what you want |
+| **Ties** | friends, love, binding people to you, making your own kind |
+| **Word** | bargains, debts, oaths kept and called in |
+| **Veil** | quiet acts, cover-ups, secrets kept |
+| **Spectacle** | loud acts, being seen, legends spreading |
+| **Ward** | protecting, healing, guarding, mercy |
+| **Lore** | cases, research, scrying, reading people |
+| **Ruin** | cruelty, destruction, conscience spent |
+| **Wild** | the Beyond, the moon, wild places at night |
 
-<p align="center"><img src="docs/readme/shot-paths.webp" alt="The Paths tab of a Hearthcraft practitioner" width="88%"></p>
+Every kind hungers for some Currents more than others. A vampire is changed most by Appetite, Ties and Veil, a werewolf by Blood and Wild, a fae by Word. Living with your nature changes you faster. Living against it still changes you, only slowly.
+
+**Turnings.** When enough has built up, a **Turning** comes for you. It can only be answered in your nature's place and hour:
+- a vampire's haven after dark
+- open ground under a bright moon for a werewolf
+- a wild place or a threshold at dawn or dusk for the fae
+- somewhere nobody is watching for a skinchanger
+
+Until you answer it, your nature presses harder every day.
+
+The Turning offers **Shapings**, drawn from whatever you've been living lately. You can also refuse, which banks the change and brings it back sooner with more to choose from. **Every gift has a price**, and you see it before you choose. A price might be:
+- a new weakness
+- a hungrier meter
+- a lost attribute
+- someone who stops recognising you
+- a restriction the game enforces: daylight burns, only living blood eases you, your power renews only at home, mortals sense what you are
+
+**Aspects.** Every character has five Aspects of four steps each:
+- two kind Aspects from the old paths (Vampires: *Predator* and *Courtier*)
+- two new kind Aspects (*Nightborne* and *the Red Art*)
+- one Aspect for their lineage
+
+Each Turning deepens one of them. **Depth**, the number of Turnings you've taken, is the number in the header. An active life reaches about 15 in a year.
+
+**Grooves.** World abilities remember how you use them. Use one quietly or loudly, on strangers or on your own people, at home or abroad, by night or by day. Once a habit holds for six uses, the ability sets into that shape for good, and a second groove can set later:
+- a *Velvet Mesmerize* makes no noise
+- a *Brazen* one hits 40% harder
+- a *Rooted* one is cheaper at home
+
+**Anchors.** Your power lives in the world. The people bound to you, the ones you made, the ground you've marked, your havens and the stories told about you each make your abilities stronger. The world can see that too: be notorious enough and the factions that hate you send a crew to break one. You hear about it first, and you can go and stand in their way.
+
+**Confluences.** Three hidden combinations per kind open when two Aspects both reach their second step. A Turning hints when you're close.
+
+<p align="center"><img src="docs/readme/shot-becoming.webp" alt="The Becoming tab of a Hearthcraft practitioner" width="88%"></p>
 
 ### Origin abilities
 
@@ -233,7 +271,7 @@ You need rent money as well as blood. The systems below sit on top of the living
 | `3` | **People** | Everyone you know: how they feel about you, what they remember, and where they are right now. |
 | `4` | **Powers** | Your combat powers and origin abilities, and everyone bound to you. |
 | `5` | **Journal** | Your life so far, rumours, cases, bounties and threats. |
-| `6` | **Self** | Your sheet, Paths, gear and life: job, home, family. |
+| `6` | **Self** | Your sheet, the Becoming, powers, gear and life: job, home, family. |
 
 **Other keys:** in a scene, press `1`–`9` to choose. In a fight, `A` strikes, `B` braces, `F` runs and `1`–`9` use powers. `Esc` opens the menu.
 
@@ -242,8 +280,9 @@ You need rent money as well as blood. The systems below sit on top of the living
 **Tips**
 - Keep your pressure meter in check. Every kind has its own way of easing it, listed under *What you need* in the Here view.
 - The Hush matters. Doing loud things in front of people brings police, hunters and the Tribunal down on a district.
-- Spend path points with a plan. Node 3 of your lineage path is your signature ability.
-- Bonds are investments. A thrall or a follower keeps paying long after the night you made them.
+- Live like what you are. Your nature's Currents bring Turnings faster, and what you've done lately decides what a Turning offers. Read the price before you take a gift.
+- Step 2 of your lineage Aspect is your signature ability.
+- Bonds are investments. A thrall or a follower keeps paying long after the night you made them, and makes your abilities stronger while you hold them. Guard them when someone comes for them.
 
 ---
 
@@ -265,14 +304,14 @@ node tools/play-lab.mjs --days 365 --all-lineages   # Play Lab: an autopilot pla
 |---|---|
 | `src/core/` | The engine: event bus, clock, seeded RNG, state, saves, modifiers. |
 | `src/sim/` | The living world: NPCs, factions, operations, districts, Veil Strain, rumours, threats, marks. |
-| `src/play/` | The player layer: characters, actions, storylets, combat, meters, paths, abilities, bonds, and every life system. |
-| `src/data/` | All content as data: kinds, origins (`origins/<kind>.js`), factions, cities, storylets, items, enemies, threats. |
+| `src/play/` | The player layer: characters, actions, storylets, combat, meters, the Becoming (Turnings, grooves, anchors), abilities, bonds, and every life system. |
+| `src/data/` | All content as data: kinds, origins (`origins/<kind>.js`), the Becoming (`becoming/<kind>.js`: Aspects, prices, Confluences), factions, cities, storylets, items, enemies, threats. |
 | `src/ui/` | The interface: six views, creation, combat, scenes, themes per kind, portraits and maps. |
 | `src/dev/` | The autopilot bot used by the labs and by dev mode. |
 | `tools/` | Sim Lab, Play Lab, the originality checker, and the README art renderer. |
 | `docs/` | The setting bible, the old-to-new conversion map, and design notes for the simulation and systems. |
 
-**Dev mode.** Open the game with `?dev` on the end of the URL and press `` ` `` for the developer drawer. It has cheats (money, XP, path points, unlocking every node), time skips, faction controls, a storylet browser, and a Sim Lab that runs inside the page.
+**Dev mode.** Open the game with `?dev` on the end of the URL and press `` ` `` for the developer drawer. It has cheats (money, residue, forcing a Turning, every Aspect, grooves, a sever operation), time skips, faction controls, a storylet browser, and a Sim Lab that runs inside the page.
 
 **Originality.** The setting draws on a long tradition of urban fantasy and gothic horror, but every name, faction, place and term in it is original. `tools/check-originality.mjs` runs with the tests and fails the build if a banned term appears anywhere in `src/` or `dist/`.
 

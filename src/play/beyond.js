@@ -6,8 +6,9 @@
 import { today } from "../sim/util.js";
 import { startCombat } from "./combat.js";
 import { openCases } from "./cases.js";
+import { stir } from "./becoming.js";
 import {
-  P, here, check, odds, maxHP, hurt, heal, meter, money, give, has, take, gainXP, deed, journal, tally, standing, hasFlag,
+  P, here, check, odds, maxHP, hurt, heal, meter, money, give, has, take, deed, journal, tally, standing, hasFlag,
 } from "./character.js";
 
 // threshold places where a rite or an item can open the way
@@ -73,7 +74,7 @@ export function moveZone(ctx, z) { const b = P(ctx).beyond; b.zone = z; return {
 /** look around: something finds you, or you find something */
 export function explore(ctx) {
   const Z = zoneOf(ctx), { rng } = ctx;
-  gainXP(ctx, 6);
+  stir(ctx, 6, "wild");
   if (rng.chance(Z.danger / 130)) {
     const lvl = Math.max(1, Math.round(P(ctx).lvl + (Z.danger - 45) / 12));
     startCombat(ctx, { foes: [{ tpl: rng.pick(Z.foes), lvl }], single: true, why: `In ${Z.n}`, deadly: Z.danger >= 70, tag: { beyond: true } });
@@ -103,16 +104,16 @@ export function special(ctx) {
   switch (Z.special) {
     case "commune":
       if (spiritual) { meter(ctx, "pressure", -25); meter(ctx, "power", 20); return { text: "The spirits of the place gather round. The pressure inside you eases." }; }
-      gainXP(ctx, 20); return { text: "The spirits don't trust you, but you learn a great deal just by watching them." };
+      stir(ctx, 20, { wild: 1, lore: 1 }); return { text: "The spirits don't trust you, but you learn a great deal just by watching them." };
     case "totem": {
       const r = check(ctx, { stat: "wil", skill: "occult", dc: 14 });
-      if (r.ok) { meter(ctx, "power", 30); meter(ctx, "pressure", -20); gainXP(ctx, 30); deed(ctx, "moonbound", 5, "Bargained with a totem", { spread: false }); return { text: "A great spirit hears you out, and gives you something of itself." }; }
+      if (r.ok) { meter(ctx, "power", 30); meter(ctx, "pressure", -20); stir(ctx, 30, { wild: 2, word: 1 }); deed(ctx, "moonbound", 5, "Bargained with a totem", { spread: false }); return { text: "A great spirit hears you out, and gives you something of itself." }; }
       hurt(ctx, Math.min(p.hp - 1, maxHP(ctx) * 0.15)); return { text: "The totem is insulted. It makes sure you know." };
     }
     case "court": {
       const f = Z.court;
       const r = check(ctx, { stat: "cha", skill: "persuasion", dc: 14 - (standing(ctx, f) >= 25 ? 2 : 0) });
-      if (r.ok) { deed(ctx, f, 6, "Presented yourself in their own house"); gainXP(ctx, 25); return { text: "You're received, and remembered." }; }
+      if (r.ok) { deed(ctx, f, 6, "Presented yourself in their own house"); stir(ctx, 25, { word: 2, wild: 1 }); return { text: "You're received, and remembered." }; }
       deed(ctx, f, -4, "Embarrassed yourself at their court", { spread: false });
       startCombat(ctx, { foes: [{ tpl: rng.pick(Z.foes) }], why: "Thrown out of court", lethal: false, deadly: false, tag: { beyond: true } });
       return { text: "Someone takes offense, and a champion steps forward.", combat: true };
@@ -120,29 +121,29 @@ export function special(ctx) {
     case "speakdead": {
       let n = 0;
       for (const c of openCases(ctx)) if (c.clues < 3) { c.clues++; n++; }
-      gainXP(ctx, 15);
+      stir(ctx, 15, { lore: 2, wild: 1 });
       return { text: n ? `The newly dead remember how they died. ${n} of your cases move forward.` : "The dead talk and talk. None of it is about anything you need." };
     }
     case "tether":
       if (p.kind === "dead") { meter(ctx, "moral", 8); meter(ctx, "pressure", -15); return { text: "You find the threads that hold you to the world and tie them tighter." }; }
-      gainXP(ctx, 10); return { text: "You see the threads that hold ghosts to the world. You have none here; you're only visiting." };
+      stir(ctx, 10, { lore: 1, wild: 1 }); return { text: "You see the threads that hold ghosts to the world. You have none here; you're only visiting." };
     case "quiet":
       meter(ctx, "moral", -2);
       if (rng.chance(0.35)) { startCombat(ctx, { foes: [{ tpl: "wraith", lvl: p.lvl + 2 }], why: "Something in the Quiet", deadly: true, tag: { beyond: true } }); return { text: "Something old turns to look at you.", combat: true }; }
-      give(ctx, "grace_ash"); gainXP(ctx, 30); return { text: "In the silence where gods end, you find a pinch of grey ash that still remembers light." };
+      give(ctx, "grace_ash"); stir(ctx, 30, { wild: 2, veil: 1 }); return { text: "In the silence where gods end, you find a pinch of grey ash that still remembers light." };
     case "contract": {
       const v = money(ctx, rng.int(300, 800));
       tally(ctx, "deals"); p.flags.deal = true; meter(ctx, "moral", -5); deed(ctx, "deep", 5, "Did business in the Lines", { spread: false });
       return { text: `You sign. $${v} appears in your pocket, and something else appears in a ledger somewhere.` };
     }
     case "rescue":
-      startCombat(ctx, { foes: [{ tpl: "demon", lvl: p.lvl + 1 }], why: "Pulling a soul off the Racks", deadly: true, tag: { beyond: true }, onWin: [{ fx: "meter", k: "moral", v: 8 }, { fx: "standing", f: "choir", v: 5, why: "Freed a soul from the Racks" }, { fx: "xp", v: 40 }] });
+      startCombat(ctx, { foes: [{ tpl: "demon", lvl: p.lvl + 1 }], why: "Pulling a soul off the Racks", deadly: true, tag: { beyond: true }, onWin: [{ fx: "meter", k: "moral", v: 8 }, { fx: "standing", f: "choir", v: 5, why: "Freed a soul from the Racks" }, { fx: "xp", v: 40, cur: { ward: 2, wild: 1, blood: 1 } }] });
       return { text: "You pick one of them, and the Rack's keeper comes for you.", combat: true };
     case "petition":
       if (p.kind === "celestial") { meter(ctx, "pressure", -30); meter(ctx, "power", 20); tally(ctx, "orders"); return { text: "For a moment the silence above isn't silent at all." }; }
-      heal(ctx, maxHP(ctx) * 0.5); gainXP(ctx, 10); return { text: "Nobody answers. But the light here mends you anyway." };
+      heal(ctx, maxHP(ctx) * 0.5); stir(ctx, 10, { ward: 1, wild: 1 }); return { text: "Nobody answers. But the light here mends you anyway." };
     case "trophy":
-      startCombat(ctx, { foes: [{ tpl: rng.pick(Z.foes), lvl: p.lvl + 3, elite: "elder", boss: true }], why: "A hunt in the Wilds Before", deadly: true, tag: { beyond: true }, onWin: [{ fx: "xp", v: 120 }, { fx: "item", id: "ichor", n: 2 }] });
+      startCombat(ctx, { foes: [{ tpl: rng.pick(Z.foes), lvl: p.lvl + 3, elite: "elder", boss: true }], why: "A hunt in the Wilds Before", deadly: true, tag: { beyond: true }, onWin: [{ fx: "xp", v: 120, cur: { blood: 2, wild: 2, spectacle: 1 } }, { fx: "item", id: "ichor", n: 2 }] });
       return { text: "You find something that has been alive since before people. It finds you too.", combat: true };
     case "river": {
       p.flags.drankRiver = true;

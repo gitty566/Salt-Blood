@@ -11,7 +11,7 @@ import { N, D, today, alive, active, npcs, facName } from "../sim/util.js";
 import { raiseStrain } from "../sim/veil.js";
 import { markAt, pruneMarks } from "../sim/marks.js";
 import { applyFx } from "../core/fx.js";
-import { P, meter, money, journal, here, opinion } from "./character.js";
+import { P, meter, money, journal, here, opinion, hasFlag } from "./character.js";
 import { BOND_TYPES } from "./abilities.js";
 
 export const bondsOf = (ctx, t = null) => Object.entries(P(ctx)?.bonds || {}).filter(([, b]) => !t || b.t === t).map(([id, b]) => ({ id, ...b, n: N(ctx, id) }));
@@ -21,7 +21,10 @@ function breakBonds(ctx) {
   for (const [id, b] of Object.entries(p.bonds)) {
     const n = N(ctx, id);
     const why = !alive(n) ? `${n?.name || "Someone"} is dead.` : opinion(n) < -20 ? `${n.name} wants nothing more to do with you.` : null;
-    if (why) { delete p.bonds[id]; journal(ctx, `A bond breaks (${BOND_TYPES[b.t]?.n.toLowerCase() || b.t}). ${why}`, "bad"); }
+    if (why) {
+      delete p.bonds[id]; journal(ctx, `A bond breaks (${BOND_TYPES[b.t]?.n.toLowerCase() || b.t}). ${why}`, "bad");
+      if (hasFlag(ctx, "oathbound")) { meter(ctx, "moral", -5); journal(ctx, "A broken bond is a broken promise, and you pay for those now.", "bad"); }
+    }
   }
 }
 

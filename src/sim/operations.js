@@ -36,6 +36,18 @@ function strengthOf(ctx, crew, fac, target = null) {
 // gen(ctx, f, city) -> [{ d, target?, score }] candidates (score ~0..3)
 // resolve(ctx, op, atk) -> applies results, returns true on success
 export const OP_TYPES = {
+  // going after something the player holds (a bond, a mark, a haven, someone they made).
+  // Never planned here: play/anchors.js starts these, and reads the result on opEnd.
+  sever: {
+    free: true,
+    n: "Sever", verb: "going after something of yours in", dur: [4, 7], crew: [1, 3], cost: 2, loud: 0.3,
+    gen() { return []; },
+    resolve(ctx, op, atk) {
+      const ok = atk > (op.def || 3) * ctx.rng.range(0.6, 1.5);
+      if (ok) record(ctx, { t: "op", city: op.city, d: op.d, facs: [op.fac], npcs: op.crew, text: `${facName(ctx, op.fac)} broke something someone had built in ${dName(ctx, op.d)}.`, vis: 0.35, data: { type: op.type, ok } });
+      return ok;
+    },
+  },
   expand: {
     n: "Expand", verb: "moving in on", dur: [4, 9], crew: [2, 4], cost: 6, loud: 1,
     gen(ctx, f, city) {

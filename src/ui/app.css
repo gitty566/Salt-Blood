@@ -536,3 +536,72 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .pcard { position: relative; }
 .pabl { position: absolute; top: var(--s3); right: var(--s3); display: flex; gap: 4px; }
 .pcard.hasabl .pname { padding-right: calc(var(--abl) * 32px - 8px); }
+/* ---------------- the Becoming ---------------- */
+.hlvl { display: inline-flex; align-items: center; gap: 6px; }
+.hlvl .hw { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--bg3); overflow: hidden; }
+.hlvl .hw > i { display: block; height: 100%; background: var(--acc); }
+.hlvl.turn { color: var(--acc); } .hlvl.turn .hw > i { animation: turnglow 1.6s ease-in-out infinite alternate; }
+@keyframes turnglow { from { opacity: .45; } to { opacity: 1; } }
+.turnwait { display: flex; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border: 1px solid color-mix(in srgb, var(--acc) 45%, var(--line)); border-radius: var(--rad); background: color-mix(in srgb, var(--acc) 7%, var(--bg2)); }
+.turnwait > .ic { width: 32px; height: 32px; color: var(--acc); flex: none; }
+.turnwait > div { flex: 1; min-width: 0; } .turnwait p { margin: 2px 0 0; }
+.turnwait.ready { border-color: var(--acc); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 40%, transparent), 0 0 24px color-mix(in srgb, var(--acc) 18%, transparent); }
+.selfview .turnwait { margin-top: var(--s4); }
+/* the Turning scene */
+.turningcard { max-width: min(1080px, 96vw); }
+.shapings { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s3); margin: var(--s4) 0 var(--s3); }
+.shaping { display: flex; flex-direction: column; gap: var(--s2); text-align: left; font: inherit; color: var(--ink); cursor: pointer; padding: var(--s3) var(--s4) var(--s4);
+  border: 1px solid var(--line); border-radius: var(--rad); background: var(--bg3); transition: border-color .15s, transform .15s; }
+.shaping:hover, .shaping:focus-visible { border-color: var(--acc); transform: translateY(-2px); outline: none; }
+.shaping.conf { border-color: color-mix(in srgb, var(--acc2) 70%, var(--line)); background: color-mix(in srgb, var(--acc2) 10%, var(--bg3)); }
+.shtop { display: flex; gap: var(--s2); align-items: center; } .shtop > .ic { width: 30px; height: 30px; color: var(--acc); flex: none; }
+.sha { display: flex; flex-direction: column; min-width: 0; } .sha small { font-size: var(--t-cap); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.sha b { font-family: var(--fd); font-weight: 400; font-size: var(--t-lg); line-height: 1.2; } .sha kbd { font-size: 10px; margin-right: 2px; vertical-align: 2px; }
+.shd { font-size: var(--t-sm); color: var(--dim); }
+.shcols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); font-size: var(--t-sm); }
+.shcols em { display: block; font-style: normal; font-size: var(--t-cap); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+.shgift em { color: var(--good); } .shprice em { color: var(--bad); }
+.shprice > b { display: block; } .shprice > small { display: block; color: var(--dim); line-height: 1.3; margin-bottom: 2px; }
+.shcols ul { list-style: none; margin: 0; padding: 0; } .shcols li { padding-left: 10px; position: relative; line-height: 1.35; }
+.shcols li::before { content: "·"; position: absolute; left: 2px; font-weight: 700; } .shgift li::before { color: var(--good); } .shprice li::before { color: var(--bad); }
+.shpull { display: flex; align-items: center; gap: var(--s2); margin-top: auto; padding-top: var(--s2); border-top: 1px solid var(--line); }
+.shpull > span { flex: 0 0 64px; height: 4px; border-radius: 2px; background: var(--bg2); overflow: hidden; } .shpull > span > i { display: block; height: 100%; background: var(--acc); }
+.shpull small { color: var(--dim); font-size: var(--t-cap); } .shpull.conf small { color: var(--acc2); }
+/* Self → Becoming */
+.becomehead { display: flex; gap: var(--s5); align-items: center; flex-wrap: wrap; }
+.depth { display: grid; justify-items: center; line-height: 1; padding: var(--s2) var(--s4); border: 1px solid var(--line); border-radius: var(--rad); background: var(--bg2); }
+.depth b { font-family: var(--fd); font-weight: 400; font-size: 44px; color: var(--acc); } .depth span { font-size: var(--t-cap); letter-spacing: .14em; text-transform: uppercase; margin-top: 4px; } .depth small { font-size: 10px; color: var(--dim); margin-top: 2px; }
+.bhinfo { flex: 1; min-width: 260px; } .bhinfo p { margin: var(--s2) 0 0; }
+.wbar { height: 8px; border-radius: 4px; background: var(--bg3); overflow: hidden; } .wbar > i { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 55%, transparent), var(--acc)); }
+.wbar.full > i { animation: turnglow 1.6s ease-in-out infinite alternate; }
+.becomecur { align-items: start; }
+.curchart { width: 100%; max-width: 340px; display: block; margin: 0 auto; overflow: visible; }
+.curchart .cring { fill: none; stroke: var(--line); stroke-width: 1; } .curchart .cspoke { stroke: var(--line); stroke-width: 1; }
+.curchart .clife { fill: color-mix(in srgb, var(--acc) 30%, transparent); stroke: var(--acc); stroke-width: 1.5; }
+.curchart .cflow { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: .75; }
+.curchart .chung { opacity: .85; } .curchart text { font-size: 10px; fill: var(--dim); text-anchor: middle; font-family: var(--fb, inherit); }
+.curlist { list-style: none; margin: 0 0 var(--s2); padding: 0; display: grid; gap: 4px; }
+.curlist li { display: flex; gap: var(--s2); align-items: baseline; } .curlist li > .ic { width: 16px; height: 16px; flex: none; color: var(--dim); align-self: center; }
+.curlist li > span:nth-child(2) { flex: 1; min-width: 0; } .curlist .cv { font-variant-numeric: tabular-nums; color: var(--dim); font-size: var(--t-sm); }
+.pathcols.aspects { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.acur { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cchip { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-cap); padding: 2px 6px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--cc) 60%, transparent); color: var(--ink); background: color-mix(in srgb, var(--cc) 14%, transparent); }
+.cchip .ic { width: 12px; height: 12px; color: var(--cc); }
+.apull { display: flex; align-items: center; gap: var(--s2); } .apull > span { flex: 1; height: 4px; border-radius: 2px; background: var(--bg3); overflow: hidden; } .apull > span > i { display: block; height: 100%; background: var(--acc); }
+.apull small { color: var(--dim); font-size: var(--t-cap); white-space: nowrap; }
+.paid { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-sm); color: var(--bad); } .paid .ic { width: 14px; height: 14px; }
+.pricelist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; } .pricelist .ic { width: 14px; height: 14px; color: var(--bad); vertical-align: -2px; }
+.powerlist .conf.hint { opacity: .75; border-style: dashed; }
+@container view (max-width: 560px) { .shcols { grid-template-columns: 1fr; } }
+.grooves { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: var(--s2); }
+.chip.groove { border-color: color-mix(in srgb, var(--acc) 60%, var(--line)); color: var(--acc); background: color-mix(in srgb, var(--acc) 10%, transparent); }
+.anchors { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s3); margin-top: var(--s3); }
+.anchgrp { border: 1px solid var(--line); border-radius: var(--rad); padding: var(--s2) var(--s3); background: var(--bg2); }
+.anchgrp h5 { margin: 0 0 var(--s2); display: flex; align-items: center; gap: 6px; font-size: var(--t-sm); letter-spacing: .06em; text-transform: uppercase; }
+.anchgrp h5 .ic { width: 16px; height: 16px; color: var(--acc); } .anchgrp h5 small { margin-left: auto; color: var(--dim); }
+.anchgrp ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--t-sm); }
+.anchgrp li.threat { color: var(--bad); }
+.grooves .ic { width: 13px; height: 13px; vertical-align: -2px; }
+.selfview ul.people { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2); }
+.selfview ul.people .npc.person { display: flex; gap: var(--s2); align-items: center; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--rad); background: var(--bg2); }
+.selfview ul.people .portrait { width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--bg3); border: 1px solid var(--line); }

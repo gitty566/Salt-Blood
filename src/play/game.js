@@ -2,6 +2,7 @@
 
 import { createWorld, resumeWorld, advanceTime } from "../sim/world.js";
 import { deserialize } from "../core/save.js";
+import { DATA } from "../data/index.js";
 import { registerPlayFx } from "./effects.js";
 import { registerAbilityFx } from "./abilities.js";
 import { registerBonds } from "./bonds.js";
@@ -16,13 +17,15 @@ import { registerLife } from "./life.js";
 import { registerEconomy } from "./economy.js";
 import { registerBeyond } from "./beyond.js";
 import { registerHunt } from "./hunt.js";
+import { registerBecoming, migrateBecoming } from "./becoming.js";
+import { registerAnchors } from "./anchors.js";
 
 export function registerPlay(ctx) {
   registerPlayFx();
   registerAbilityFx();
   ctx.bus.on("day", () => playerDay(ctx), 70);
   ctx.bus.on("opEnd", (op, ok, aborted) => onOpEnd(ctx, op, ok, aborted), 50);
-  for (const reg of [registerRanks, registerCases, registerBounties, registerCrime, registerLife, registerEconomy, registerBeyond, registerHunt, registerBonds]) reg(ctx);
+  for (const reg of [registerRanks, registerCases, registerBounties, registerCrime, registerLife, registerEconomy, registerBeyond, registerHunt, registerBonds, registerBecoming, registerAnchors]) reg(ctx);
   ctx.bus.emit("load");
   return ctx;
 }
@@ -39,9 +42,9 @@ export function newGame(seed, charOpts, { warmup = 14 } = {}) {
 
 export function loadGame(json) {
   const S = typeof json === "string" ? deserialize(json) : json;
-  // fields added after a save was made (origins expansion)
+  // fields added after a save was made (origins expansion, the Becoming)
   S.world.marks ||= {};
   const p = S.player;
-  if (p) { p.paths ||= {}; p.pathPoints ??= Math.max(0, p.lvl - 1); p.abil ||= {}; p.bonds ||= {}; }
+  if (p) { p.abil ||= {}; p.bonds ||= {}; migrateBecoming(p, DATA); }
   return registerPlay(resumeWorld(S));
 }
