@@ -108,10 +108,10 @@ export const ARC_STORIES = {
     text: "The poison has stopped. What's left is the damage. The Heartwood needs someone to sing it back, and you're the one standing here.",
     choices: [
       { t: "Work the rite.", check: { stat: "wil", skill: "ritual", dc: 14 },
-        ok: { text: "Green comes back into the bark while you watch. The whole town sleeps easy that night.", fx: [{ fx: "arc", id: "a_heartwood", done: true }, { fx: "balance", d: "$d", p: "wildgrowth", v: 10 }, { fx: "strain", d: "$d", v: -10 }, { fx: "xp", v: 150 }, { fx: "meter", k: "moral", v: 6 }, { fx: "standing", f: "covens", v: 10, why: "Healed the Heartwood" }, { fx: "tally", k: "rites" }] },
+        ok: { text: "Green comes back into the bark while you watch. The whole town sleeps easy that night.", fx: [{ fx: "arc", id: "a_heartwood", done: true }, { fx: "balance", d: "$d", pr: "wildgrowth", v: 10 }, { fx: "strain", d: "$d", v: -10 }, { fx: "xp", v: 150 }, { fx: "meter", k: "moral", v: 6 }, { fx: "standing", f: "covens", v: 10, why: "Healed the Heartwood" }, { fx: "tally", k: "rites" }] },
         fail: { text: "Not enough. Not yet. The tree will wait for you.", fx: [{ fx: "hp", v: -10 }] } },
       { t: "Ask the Covens to do it with you.", req: [{ q: "standing", f: "covens", gte: 20 }],
-        ok: { text: "Thirteen of you in a ring around the Heartwood until dawn. It lives.", fx: [{ fx: "arc", id: "a_heartwood", done: true }, { fx: "balance", d: "$d", p: "wildgrowth", v: 8 }, { fx: "xp", v: 100 }, { fx: "standing", f: "covens", v: 6, why: "Healed the Heartwood" }] } },
+        ok: { text: "Thirteen of you in a ring around the Heartwood until dawn. It lives.", fx: [{ fx: "arc", id: "a_heartwood", done: true }, { fx: "balance", d: "$d", pr: "wildgrowth", v: 8 }, { fx: "xp", v: 100 }, { fx: "standing", f: "covens", v: 6, why: "Healed the Heartwood" }] } },
     ],
   },
 

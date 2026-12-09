@@ -4,14 +4,14 @@
 // depend on your standing with that faction: Trusted -20%, Friendly -10%,
 // Hostile +30%, and a Hunted customer is turned away.
 
-export const SHOP_BASE = ["bandage", "firstaid", "salt", "knife", "bat", "jacket", "molotov"];
+export const SHOP_BASE = ["bandage", "firstaid", "salt", "knife", "bat", "jacket", "molotov", "painkillers", "energy_drink", "road_flare", "tire_iron"];
 export const SHOP_STOCK = {
-  watch: ["holy_water", "silver_knife", "stake", "crossbow", "rocksalt_gun", "iron_filings", "sigil_chalk", "st_medal", "kevlar"],
-  craft: ["sigil_chalk", "hex_bag", "athame", "staff", "iron_ring", "wolfsbane", "smelling_salts", "salt"],
-  blood: ["blood_bag", "nightrue_locket", "revolver", "duster", "smelling_salts"],
-  wild: ["wolfsbane", "machete", "iron_ring", "brine"],
-  cosmic: ["holy_water", "graveblood", "st_medal", "brine"],
-  street: ["revolver", "shotgun", "kevlar", "machete", "molotov", "silver_rounds"],
+  watch: ["holy_water", "silver_knife", "stake", "crossbow", "rocksalt_gun", "iron_filings", "sigil_chalk", "st_medal", "kevlar", "hunting_rifle", "salted_coat", "hunters_eye", "silver_dust", "silver_saber"],
+  craft: ["sigil_chalk", "hex_bag", "athame", "staff", "iron_ring", "wolfsbane", "smelling_salts", "salt", "ward_stone", "incense"],
+  blood: ["blood_bag", "nightrue_locket", "revolver", "duster", "smelling_salts", "lucky_coin", "adrenaline"],
+  wild: ["wolfsbane", "machete", "iron_ring", "brine", "sledgehammer", "incense", "flare_gun"],
+  cosmic: ["holy_water", "graveblood", "st_medal", "brine", "ward_stone", "lucky_coin"],
+  street: ["revolver", "shotgun", "kevlar", "machete", "molotov", "silver_rounds", "biker_leathers", "riot_gear", "flashbang", "adrenaline", "sledgehammer"],
 };
 // a few places sell specialist stock regardless of who holds the district
 export const SHOP_TAGS = { shop: 1, market: 1, garage: 0.5, clinic: 0.5, hospital: 0.5, church: 0.5, library: 0.3 };

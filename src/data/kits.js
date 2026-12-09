@@ -15,7 +15,7 @@ export const KITS = {
   mortal: {
     stats: { str: 4, spd: 4, wil: 3, wit: 6, cha: 5, end: 4 }, hp: 34, main: "wit", tags: ["human", "mortal"],
     weak: {},
-    meters: { pressure: { start: 10, daily: -6 }, moral: { start: 70 }, power: { max: 60, start: 40, daily: 20 } },
+    meters: { pressure: { start: 10, daily: -2 }, moral: { start: 70 }, power: { max: 60, start: 40, daily: 20 } },
     killCost: { human: 6 },
     relief: [
       { id: "drink", n: "Drink with people who get it", use: ["social"], pressure: -25, power: 8, money: -15, d: "A booth, a beer, a story nobody else would believe." },
@@ -39,7 +39,7 @@ export const KITS = {
   },
 
   practitioner: {
-    stats: { str: 3, spd: 4, wil: 7, wit: 5, cha: 4, end: 3 }, hp: 30, main: "wil", tags: ["human", "practitioner"],
+    stats: { str: 3, spd: 4, wil: 7, wit: 5, cha: 4, end: 3 }, hp: 38, main: "wil", tags: ["human", "practitioner"],
     weak: {},
     meters: { pressure: { start: 5, daily: -12 }, moral: { start: 65 }, power: { max: 100, start: 80, daily: 35 } },
     killCost: { human: 5 },
@@ -297,10 +297,10 @@ export const KITS = {
   believed: {
     stats: { str: 5, spd: 4, wil: 7, wit: 5, cha: 7, end: 5 }, hp: 42, main: "cha", tags: ["god"],
     weak: { psychic: 1.3 },
-    meters: { pressure: { start: 25, daily: 6 }, moral: { start: 65 }, power: { max: 100, start: 40, daily: 5 } },
+    meters: { pressure: { start: 25, daily: 6 }, moral: { start: 65 }, power: { max: 100, start: 55, daily: 10 } },
     killCost: { human: 5 },
     relief: [
-      { id: "faithful", n: "Spend time with your faithful", use: ["social", "home"], pressure: -30, power: 20, moral: 2 },
+      { id: "faithful", n: "Spend time with your faithful", use: ["social", "home", "sacred"], pressure: -30, power: 30, moral: 2 },
       { id: "miracle", n: "Work a small miracle", use: ["public"], pressure: -35, power: -10, strain: 3, d: "A coin that wasn't there. A dog that comes home." },
     ],
     erupt: { n: "Obscurity", d: "Nobody remembers your name for a day. Your hands go grey and transparent.", hurt: 0.2, pressureAfter: 35, lose: 2 },

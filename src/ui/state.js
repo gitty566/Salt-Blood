@@ -14,7 +14,8 @@ export const U = {
   journal: { tab: "log" },
   self: { tf: false, tab: "sheet" },
   create: null,             // creation draft, see views/create.js
-  settings: { unlockAll: false },
+  settings: { unlockAll: false, dev: false },
+  dev: null,                // developer drawer state, see views/dev.js
 };
 
 let queued = false;

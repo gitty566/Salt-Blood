@@ -262,7 +262,12 @@ function pickCreature(ctx) {
   const p = P(ctx);
   const th = Object.values(ctx.S.world.threats).find((t) => t.active && t.city === p.city);
   if (th && ctx.rng.chance(0.4)) return ctx.data.LINEAGE_FOE[ctx.data.THREATS[th.id].lineage] || "revenant";
-  const pool = p.lvl < 3 ? ["thinwisp", "hound", "fledge", "ghoul", "thug"] : p.lvl < 6 ? ["revenant", "hound", "fledge", "werewolf", "haunt", "ghoul"] : ["ripper", "wendigo", "wraith", "abyssal", "redcap"];
+  const pool = p.lvl < 3 ? ["thinwisp", "hound", "fledge", "ghoul", "thug", "grave_rats", "poltergeist", "brimling", "cultist"]
+    : p.lvl < 6 ? ["revenant", "hound", "fledge", "werewolf", "haunt", "ghoul", "drowned", "effigy", "black_dog", "thorn_wight", "null_hound"]
+      : ["ripper", "wendigo", "wraith", "abyssal", "redcap", "shade", "stillwalker", "overgrowth", "lesser_herald"];
+  // each city keeps something of its own in the dark
+  const local = { marrow: ["bayou_lurker", "drowned"], greywater: ["drowned", "shade"], ashgrove: ["thorn_wight", "black_dog"], carrow: ["effigy", "black_dog"] }[p.city];
+  if (local && ctx.rng.chance(0.25)) return ctx.rng.pick(local.filter((id) => ctx.data.ENEMIES[id].lvl <= p.lvl + 1)) || ctx.rng.pick(pool);
   return ctx.rng.pick(pool);
 }
 function learnOp(ctx, op) { const p = P(ctx); p.knownOps ||= []; if (!p.knownOps.includes(op.id)) p.knownOps.push(op.id); }

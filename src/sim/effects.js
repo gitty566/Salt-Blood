@@ -10,7 +10,7 @@
 //   { fx: "kill", n, cause, by? }        an NPC dies
 //   { fx: "wound", n, days }
 //   { fx: "drive", n, k, v }             nudge an NPC drive (ambition|loyalty|fear|hunger|love)
-//   { fx: "balance", d, p, v }           push a district toward a Pressure
+//   { fx: "balance", d, pr, v }          push a district toward a Pressure (pr: hollowing|stillness|wildgrowth; "p" is every effect's optional probability)
 //   { fx: "threat", id, v }              move a threat's clock
 //   { fx: "record", t, city, d, text, vis, major }  write to the chronicle
 
@@ -37,7 +37,7 @@ export function registerWorldFx() {
   registerFx("kill", (ctx, e) => { const n = N(ctx, e.n); if (n) killNPC(ctx, n, e.cause || "died", e.by || null); });
   registerFx("wound", (ctx, e) => { const n = N(ctx, e.n); if (n) woundNPC(ctx, n, e.days || 7); });
   registerFx("drive", (ctx, e) => { const n = N(ctx, e.n); if (n) n.drives[e.k] = clamp(n.drives[e.k] + e.v, 0, 1); });
-  registerFx("balance", (ctx, e) => { const d = D(ctx, e.d); if (d) pushBalance(d, e.p, e.v); });
+  registerFx("balance", (ctx, e) => { const d = D(ctx, e.d); if (d && ctx.data.PRESSURES[e.pr]) pushBalance(d, e.pr, e.v); });
   registerFx("threat", (ctx, e) => { const t = ctx.S.world.threats[e.id]; if (t) t.stage = clamp(t.stage + e.v, 0, 100); });
   registerFx("record", (ctx, e) => record(ctx, { t: e.t || "story", city: e.city, d: e.d, text: e.text, vis: e.vis ?? 0.5, major: !!e.major, facs: e.facs || [], npcs: e.npcs || [] }));
 }

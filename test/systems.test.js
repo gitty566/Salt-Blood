@@ -6,6 +6,7 @@ import { serialize } from "../src/core/save.js";
 import { advanceTime } from "../src/sim/world.js";
 import { checkInvariants } from "../src/sim/invariants.js";
 import { N, D, npcs, alive, active, hostile } from "../src/sim/util.js";
+import { edgesOf } from "../src/sim/relations.js";
 
 
 import { P, deed, standing, pmods, give, has, maxHP, tally, joinFaction } from "../src/play/character.js";
@@ -130,8 +131,9 @@ test("bounties: real targets, dead or alive", () => {
   assert.ok(act(ctx, "takebounty", b.id).ok);
   const before = p.money;
   let tries = 0;
-  while (!ctx.S.combat && tries++ < 10) { clear(ctx); act(ctx, "track", `${b.id}|alive`); }
-  assert.ok(ctx.S.combat, "tracked them down");
+  // other fights can find you on the way (an ambush, an avenger): only the bounty's own fight counts
+  while (ctx.S.combat?.spec.tag?.bounty !== b.id && tries++ < 20) { clear(ctx); act(ctx, "track", `${b.id}|alive`); }
+  assert.equal(ctx.S.combat?.spec.tag?.bounty, b.id, "tracked them down");
   winFight(ctx);
   assert.equal(b.done, "alive");
   assert.equal(n.status, "jailed");
@@ -191,7 +193,7 @@ test("family: love, a child who is a real NPC, and carrying on as your heir", ()
   const ctx = game("practitioner.hearthcraft", "fam");
   ace(ctx);
   const p = P(ctx);
-  const n = npcs(ctx, (x) => active(x) && x.city === "marrow" && x.kind === "mortal" && x.age >= 20)[0];
+  const n = npcs(ctx, (x) => active(x) && x.city === "marrow" && x.kind === "mortal" && x.age >= 20 && !edgesOf(ctx, x.id).some((e) => e.t === "lover"))[0];
   n.mem.player = { v: 70, met: 0, notes: [] };
   n.places.day = n.places.night = p.loc; // have them where you are
   const r = act(ctx, "court", n.id);

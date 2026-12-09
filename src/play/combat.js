@@ -84,6 +84,8 @@ export function startCombat(ctx, spec) {
     d: here(ctx).dId, place: here(ctx).pId,
   };
   p.stats.fights++;
+  // a mortal facing something that isn't human: the Dread climbs (the other kinds' pressures have their own sources)
+  if (kit(ctx).kind === "mortal") { const inhuman = foes.filter((f) => !(f.tags || []).includes("human")).length; if (inhuman) meter(ctx, "pressure", 8 + 4 * Math.min(inhuman, 3)); }
   const names = foes.map((f) => f.n);
   clog(ctx, `<b>${names.length > 1 ? `${names.length} enemies: ${[...new Set(names)].join(", ")}` : names[0]}</b>${foes[0].lvl > p.lvl + 2 ? ". They look <b>far stronger</b> than you." : "."}`, "start");
   for (const f of foes) { if (f.elite) clog(ctx, `${f.n} is <b>${elite(ctx, f).n}</b>: ${elite(ctx, f).d.toLowerCase()}.`, "warn"); chooseIntent(ctx, f); }
@@ -393,7 +395,8 @@ function checkEnd(ctx) {
   for (const f of c.foes) {
     if (f.hp <= 0 && !f.gone) {
       f.gone = true;
-      if (f.only && !f.only.includes(f.lastType) && f.lastType !== "thirteen") { c.driven++; f.driven = true; clog(ctx, `${f.n} goes down, but not for good. Without ${f.only.map((k) => ctx.data.DMG[k].n).join(" or ")}, it will get back up.`, "warn"); }
+      // "only dies to X" matters when you mean to kill: taking someone down alive just needs them down
+      if (f.only && (c.spec.lethal || !f.npc) && !f.only.includes(f.lastType) && f.lastType !== "thirteen") { c.driven++; f.driven = true; clog(ctx, `${f.n} goes down, but not for good. Without ${f.only.map((k) => ctx.data.DMG[k].n).join(" or ")}, it will get back up.`, "warn"); }
       else { c.kills++; clog(ctx, `<b>${f.n}</b> is ${f.tags.includes("spirit") ? "dispersed" : c.spec.lethal || !f.npc ? "dead" : "down"}.`, "good"); }
     }
   }

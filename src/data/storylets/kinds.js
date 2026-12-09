@@ -103,7 +103,7 @@ export const KIND_STORIES = {
 
   dread: {
     title: "You Can't Sleep", on: ["rest"], w: 2, cd: 10,
-    req: [{ q: "kind", in: ["mortal"] }, { q: "pressure", gte: 55 }],
+    req: [{ q: "kind", in: ["mortal"] }, { q: "pressure", gte: 45 }],
     text: "Every time you close your eyes you see it again: the teeth, the thing that wore a face. Three nights now.",
     choices: [
       { t: "Call a friend.", req: [{ q: "party", gte: 0 }], ok: { text: "You talk until it's light. It helps more than you thought.", fx: [{ fx: "meter", k: "pressure", v: -25 }] } },

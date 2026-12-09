@@ -78,6 +78,25 @@ export const ENEMIES = {
   hound: E("Hellbred Hound", "hound", 2, 40, 9, 2, 10, "phys", ["beast"], { pack: [2, 3] }),
   revenant: E("Revenant", "shambling-zombie", 3, 60, 11, 3, 5, "phys", ["undead"], { weak: { fire: 2, holy: 1.6, salt: 1.4 }, pack: [1, 3] }),
   thinwisp: E("Thin-Wisp", "spark-spirit", 1, 26, 7, 0, 10, "cold", ["spirit"], { weak: { salt: 2.5, iron: 2.5 }, resist: { phys: 0.4 }, pack: [2, 4] }),
+
+  // the cities' own things
+  grave_rats: E("Grave Rats", "bone-gnawer", 1, 22, 6, 0, 11, "phys", ["beast"], { pack: [3, 5], xp: 14, cash: 0, d: "Fat, bold and too many. They've been eating something they shouldn't." }),
+  bayou_lurker: E("Bayou Lurker", "reptile-tail", 4, 78, 15, 6, 6, "phys", ["beast"], { weak: { fire: 1.5 }, resist: { phys: 0.8 }, abil: [{ n: "Death Roll", pow: 1.8, stun: 0.5 }], d: "Longer than any gator should be, and patient." }),
+  drowned: E("Drowned One", "water-drop", 3, 58, 11, 3, 5, "cold", ["undead"], { weak: { fire: 2, salt: 1.6, holy: 1.3 }, pack: [1, 2], abil: [{ n: "Black Water", pow: 1.3, fx: { weaken: 1 } }], d: "What the river keeps. It wants company down there." }),
+  lake_thing: E("The Thing Under the Lake", "kraken-tentacle", 8, 170, 22, 8, 7, "cold", ["beast", "boss"], { boss: true, weak: { fire: 1.5, lightning: 1.6 }, abil: [{ n: "Drag Under", pow: 2, stun: 1 }], xp: 180, cash: 0, d: "The lake is cold and deep and it has always been here." }),
+  effigy: E("Field Effigy", "scarecrow", 3, 52, 12, 2, 6, "phys", ["construct"], { weak: { fire: 2.4 }, resist: { phys: 0.7, psychic: 0 }, abil: [{ n: "Harvest", pow: 1.5, fx: { bleed: 1 } }], cash: 0, d: "Somebody stitched it, somebody fed it, and now it walks the rows." }),
+  thorn_wight: E("Thorn-Wight", "thorny-vine", 5, 80, 15, 5, 8, "phys", ["fae"], { weak: { iron: 2.2, fire: 1.5 }, abil: [{ n: "Bramble Grasp", pow: 1.3, stun: 1 }], d: "A fae hedge-guard, grown rather than born." }),
+  black_dog: E("Black Dog", "sitting-dog", 4, 66, 14, 4, 11, "psychic", ["spirit", "beast"], { weak: { salt: 1.8, silver: 1.6 }, resist: { phys: 0.7 }, abil: [{ n: "Omen", pow: 1, fx: { weaken: 2 } }], cash: 0, d: "Seen at crossroads before a death. Sometimes it decides whose." }),
+  poltergeist: E("Poltergeist", "floating-ghost", 2, 34, 9, 0, 12, "phys", ["spirit"], { weak: { salt: 2.5, iron: 2 }, resist: { phys: 0.3 }, abil: [{ n: "Thrown Furniture", pow: 1.6 }], cash: 0, d: "A tantrum that outlived the child." }),
+  brimling: E("Brimling", "imp", 2, 30, 9, 1, 11, "fire", ["infernal"], { weak: { holy: 2, salt: 1.6 }, pack: [2, 4], abil: [{ n: "Spit Cinders", pow: 1.3, dmg: "fire" }], d: "Small, giggling, and very good at getting into houses." }),
+  cultist: E("Hollowing Cultist", "hood", 2, 40, 10, 1, 6, "magic", ["human"], { pack: [2, 3], abil: [{ n: "Black Prayer", pow: 1.4, fx: { weaken: 1 } }], cash: 30, d: "Someone who stared into the Hollowing and liked what stared back." }),
+  shade: E("Hollow Shade", "shadow-follower", 6, 96, 18, 4, 9, "cold", ["spirit"], { weak: { holy: 2, fire: 1.4 }, resist: { phys: 0.5 }, abil: [{ n: "Unmake", pow: 1.6, fx: { drain: 0.3 } }], d: "A hole in the shape of a person. It is hungry for the rest of you." }),
+  stillwalker: E("Stillwalker", "golem-head", 6, 110, 16, 9, 4, "phys", ["construct"], { weak: { psychic: 1.7, lightning: 1.5 }, resist: { magic: 0.5, phys: 0.7 }, abil: [{ n: "Make Still", stun: 1 }], cash: 0, d: "Stillness given a body. Everything near it slows, then stops." }),
+  overgrowth: E("Overgrowth", "evil-tree", 5, 100, 15, 5, 3, "phys", ["fae", "beast"], { weak: { fire: 2.2, iron: 1.4 }, abil: [{ n: "Root and Choke", pow: 1.4, stun: 0.6 }], cash: 0, d: "Wildgrowth with nowhere left to grow but through you." }),
+  null_hound: E("Null-Hound", "radar-sweep", 5, 75, 15, 6, 10, "phys", ["construct"], { resist: { magic: 0.3, psychic: 0.3 }, weak: { iron: 1.5, lightning: 2 }, abil: [{ n: "Damping Field", pow: 1, fx: { weaken: 2 } }], cash: 0, d: "Meridian hardware that hunts by the absence it leaves in a spell." }),
+  hpc_fixer: E("Halvorsen-Pike Fixer", "briefcase", 5, 70, 14, 6, 7, "phys", ["human"], { cash: 160, abil: [{ n: "Corporate Security", pow: 1.4 }, { n: "Black Vial", pow: 1.2, fx: { bleed: 2 } }], d: "A pleasant smile, a pension plan, and something in the briefcase that isn't paperwork." }),
+  lesser_herald: E("Lesser Herald", "spiked-halo", 7, 120, 19, 7, 9, "holy", ["celestial"], { weak: { ruin: 2.2 }, resist: { holy: 0.4 }, abil: [{ n: "Word of Judgement", pow: 1.8 }], d: "One of the Choir's messengers. It doesn't take no for an answer." }),
+  ossuary: E("Ossuary Knot", "raise-zombie", 9, 200, 22, 9, 4, "phys", ["undead", "boss"], { boss: true, weak: { holy: 1.8, fire: 1.5 }, abil: [{ n: "Bone Storm", pow: 2 }, { n: "Grasping Dead", stun: 1 }], xp: 220, d: "Every body the cemetery ever lost, tied together and walking." }),
 };
 
 // lineage -> template for NPC-backed foes
@@ -98,4 +117,4 @@ export const LINEAGE_FOE = {
   "crossing.bloodmoon": "bloodmoon", "crossing.hexblood": "hexblood", "crossing.wolfwitch": "ragekin", "crossing.triune": "bloodmoon", "crossing.chimera": "venomkin",
 };
 // faction-specific overrides (street crews fight like soldiers, the Concordat's old ones like elders)
-export const FACTION_FOE = { marchetti: "street_soldier", kuroda: "street_soldier", volkov: "street_soldier", lotus: "street_soldier", saldana: "street_soldier", ironwraiths: "street_soldier", meridian: "agent" };
+export const FACTION_FOE = { marchetti: "street_soldier", kuroda: "street_soldier", volkov: "street_soldier", lotus: "street_soldier", saldana: "street_soldier", ironwraiths: "street_soldier", meridian: "agent", hpc: "hpc_fixer" };

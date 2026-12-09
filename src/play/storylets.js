@@ -133,7 +133,7 @@ function fillRaw(ctx, text, scope) {
       if (attr === "first") return n.name.split(" ")[0];
       if (attr === "fac") return n.fac ? facName(ctx, n.fac) : "no one in particular";
       if (attr === "short") return n.fac ? ctx.data.FACTIONS[n.fac].short : "nobody";
-      if (attr === "kind") return ctx.data.KINDS[n.kind].n.toLowerCase();
+      if (attr === "kind") return ctx.data.KINDS[n.kind].n.replace(/^The /, "").toLowerCase();
       if (attr === "lineage") return ctx.data.lineageInfo(n.lineage).n;
       if (attr === "they") return n.sex === "m" ? "he" : n.sex === "f" ? "she" : "they";
       if (attr === "them") return n.sex === "m" ? "him" : n.sex === "f" ? "her" : "them";

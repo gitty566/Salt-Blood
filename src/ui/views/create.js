@@ -92,7 +92,7 @@ function stepLineage(d) {
       <dt>Hurt by</dt><dd class="traitline">${weakLine(kt)}</dd>
       <dt>Early powers</dt><dd>${pw.map((p) => `<div class="pw">${I(p.icon || "sparkles")}<b>${esc(p.n)}</b>${p.lvl > 1 ? ` <small class="dim">level ${p.lvl}</small>` : ""}${p.d ? ` <span class="dim small">${esc(p.d)}</span>` : ""}</div>`).join("")}</dd></dl></div>`;
   }
-  return `<h2>Which ${esc(K.n.toLowerCase())}?</h2><p class="lede">${esc(DATA.KIND_BLURB[d.kind][1])}</p>
+  return `<h2>Which ${K.n.startsWith("The ") ? `one of ${esc(K.n)}` : esc(K.n.toLowerCase())}?</h2><p class="lede">${esc(DATA.KIND_BLURB[d.kind][1])}</p>
   <div class="rgrid">${Object.keys(K.lineages).map((l) => linCard(d.kind, l)).join("")}</div>${detail}`;
 }
 
@@ -176,7 +176,7 @@ function stepBegin(d) {
   const K = DATA.KINDS[d.kind], L = K.lineages[d.lin.split(".")[1]], t = DATA.TRAITS[d.fate], b = DATA.BACKGROUNDS[d.bg], C = DATA.CITIES[d.city];
   return `<h2>Begin</h2>
   <div class="summary frame"><div class="sumtop"><div class="sumport">${lookPortrait(d.look, d.lin, { age: d.age, crop: true })}</div>
-    <div><div class="sumn">${esc(d.name)}</div><div class="sumr">${esc(L.n)} ${esc(K.n.toLowerCase())}, ${d.age}</div><div class="sumb">${esc(t.n)} · ${esc(b.n)} · ${esc(C.n)}</div></div></div>
+    <div><div class="sumn">${esc(d.name)}</div><div class="sumr">${esc(L.n)}${K.n.startsWith("The ") ? "" : ` ${esc(K.n.toLowerCase())}`}, ${d.age}</div><div class="sumb">${esc(t.n)} · ${esc(b.n)} · ${esc(C.n)}</div></div></div>
     <p>${esc(DATA.LINEAGE_BLURB[d.lin.split(".")[1]])}</p>
     <p class="dim small">The world has been running for two weeks before you arrive. Factions have moved, people have died, and some of them already know your name.</p>
   </div>`;

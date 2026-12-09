@@ -170,8 +170,9 @@ export function npcsDay(ctx) {
     // loyalty drifts with the faction's fortunes
     if (n.fac) {
       const f = F(ctx, n.fac);
-      const target = 0.35 + (f.morale / 100) * 0.6;
-      n.drives.loyalty = clamp(n.drives.loyalty + (target - n.drives.loyalty) * 0.01, 0, 1);
+      // ambitious members are the first to look elsewhere when the faction struggles
+      const target = 0.12 + (f.morale / 100) * 0.8 - (n.drives.ambition - 0.5) * 0.35;
+      n.drives.loyalty = clamp(n.drives.loyalty + (target - n.drives.loyalty) * 0.01 + rng.range(-0.02, 0.02), 0, 1);
     }
     // goals: one acting step per day for a few NPCs (cheap and lively)
     if (n.status === "ok" && !n.op && rng.chance(0.18)) actOnGoal(ctx, n);
@@ -204,7 +205,7 @@ export function refreshGoal(ctx, n) {
   const opts = [];
   if (n.fac && n.rank < 3) opts.push(["rise", n.drives.ambition * 2]);
   if (n.drives.love > 0.4) opts.push(["love", n.drives.love]);
-  if (n.fac && n.drives.loyalty < 0.25) opts.push(["defect", (0.3 - n.drives.loyalty) * 6]);
+  if (n.fac && !n.leader && n.drives.loyalty < 0.38) opts.push(["defect", (0.45 - n.drives.loyalty) * 8]);
   if (n.drives.fear > 0.65) opts.push(["flee", (n.drives.fear - 0.6) * 4]);
   if (!n.fac) opts.push(["join", 0.6 + n.drives.ambition]);
   opts.push(["protect", 0.4]);

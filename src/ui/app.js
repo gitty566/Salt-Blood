@@ -27,6 +27,7 @@ import { selfView, selfHandlers } from "./views/self.js";
 import { combatOverlay } from "./views/combat.js";
 import { storyOverlay } from "./views/story.js";
 import { snapshot, buildDigest, digestOverlay } from "./views/digest.js";
+import { devPanel, devButton, devHandlers, devState } from "./views/dev.js";
 
 export const VIEWS = [
   ["map", "Map", "treasure-map", mapView],
@@ -48,7 +49,7 @@ function frame(screen) {
       <main id="view" class="view" tabindex="-1"></main>
       <aside id="feed" class="feed" aria-label="What happened" aria-live="polite"></aside>
     </div>
-    <div id="ov" class="ov"></div><div id="modal" class="mov"></div>`;
+    <div id="ov" class="ov"></div><div id="modal" class="mov"></div><div id="dev"></div>`;
   } else app.innerHTML = `<div id="scr"></div><div id="modal" class="mov"></div>`;
   for (const el of app.querySelectorAll("[id]")) forget(el);
   shown = screen;
@@ -72,6 +73,7 @@ function renderGame() {
   const V = VIEWS.find((v) => v[0] === U.view) || VIEWS[1];
   patch("view", V[3](ctx));
   patch("feed", feed(ctx, p));
+  patch("dev", U.settings.dev ? devButton() + devPanel(ctx) : "");
   const ov = $("#ov");
   const html = ctx.S.combat ? combatOverlay(ctx) : ctx.S.story ? storyOverlay(ctx) : U.digest ? digestOverlay(ctx, U.digest) : "";
   ov.className = `ov ${html ? "on" : ""} ${ctx.S.combat ? "ov-combat" : ctx.S.story ? "ov-story" : U.digest ? "ov-digest" : ""}`;
@@ -211,7 +213,8 @@ function renderModal() {
       title = "Settings";
       body = `<div class="mbody"><span class="fld">Text size</span><div class="seg">${[["s", "Small"], ["m", "Medium"], ["l", "Large"]].map(([v, l]) => `<button type="button" class="${prefs.textSize === v ? "on" : ""}" data-h="setText" data-arg="${v}" data-k="ts-${v}">${l}</button>`).join("")}</div>
         <label class="lsel chk"><input type="checkbox" data-c="setCalm" ${prefs.calm ? "checked" : ""} data-k="calm"> Calm mode: no particles or animations</label>
-        <label class="lsel chk"><input type="checkbox" data-c="setUnlock" ${U.settings.unlockAll ? "checked" : ""} data-k="unl"> Unlock every kind and lineage at creation</label></div>`;
+        <label class="lsel chk"><input type="checkbox" data-c="setUnlock" ${U.settings.unlockAll ? "checked" : ""} data-k="unl"> Unlock every kind and lineage at creation</label>
+        <label class="lsel chk"><input type="checkbox" data-c="setDev" ${U.settings.dev ? "checked" : ""} data-k="devmode"> Developer mode: cheats, storylet tester, Sim Lab (press \`)</label></div>`;
       break;
     case "about":
       title = "About"; body = aboutModal(); break;
@@ -224,8 +227,8 @@ function renderModal() {
 
 // ---------------- handlers ----------------
 const prefsKey = SAVE_PREFIX + "prefs";
-function savePrefs() { try { storage().setItem(prefsKey, JSON.stringify({ ...prefs, unlockAll: U.settings.unlockAll })); } catch { /* ignore */ } }
-function loadPrefs() { try { const s = JSON.parse(storage().getItem(prefsKey) || "{}"); prefs.textSize = s.textSize || "m"; prefs.calm = !!s.calm; U.settings.unlockAll = !!s.unlockAll; } catch { /* ignore */ } }
+function savePrefs() { try { storage().setItem(prefsKey, JSON.stringify({ ...prefs, unlockAll: U.settings.unlockAll, dev: U.settings.dev })); } catch { /* ignore */ } }
+function loadPrefs() { try { const s = JSON.parse(storage().getItem(prefsKey) || "{}"); prefs.textSize = s.textSize || "m"; prefs.calm = !!s.calm; U.settings.unlockAll = !!s.unlockAll; U.settings.dev = !!s.dev; } catch { /* ignore */ } }
 const reTheme = () => applyTheme(U.screen === "game" && P() ? themeFor(P().lin) : U.screen === "create" && U.create?.lin ? themeFor(U.create.lin) : "neutral");
 
 const handlers = {
@@ -253,6 +256,8 @@ const handlers = {
   setText: (v) => { prefs.textSize = v; savePrefs(); reTheme(); R(); },
   setCalm: (v) => { prefs.calm = !!v; savePrefs(); reTheme(); R(); },
   setUnlock: (v) => { U.settings.unlockAll = !!v; savePrefs(); R(); },
+  setDev: (v) => { U.settings.dev = !!v; if (!v && U.dev) U.dev.open = false; savePrefs(); R(); },
+  ...devHandlers({ enterGame: (c) => enterGame(c), after: () => after() }),
   cBegin: () => {
     const d = U.create;
     const scr = $("#scr"); if (scr) scr.querySelector(".cfoot")?.insertAdjacentHTML("afterbegin", `<p class="center dim">The world turns…</p>`);
@@ -290,6 +295,8 @@ function onKey(e) {
   if ((e.key === "Enter" || e.key === " ") && tg?.matches('[role="button"][data-h]:not(button)')) { tg.dispatchEvent(new MouseEvent("click", { bubbles: true })); e.preventDefault(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const ctx = U.ctx;
+  if (U.settings.dev && U.screen === "game" && e.key === "`") { handlers.devToggle(); e.preventDefault(); return; }
+  if (e.key === "Escape" && U.dev?.open) { U.dev.open = false; R(); return; }
   if (e.key === "Escape") {
     if (U.modal) { U.modal = null; R(); return; }
     // the menu opens over anything, so a scene or fight can still be saved and left
@@ -321,11 +328,12 @@ const $$pow = () => [...document.querySelectorAll("#ov .cpow")];
 // ---------------- boot ----------------
 export function boot() {
   loadPrefs();
+  if (new URLSearchParams(location.search).has("dev")) U.settings.dev = true;
   delegate(document.body, handlers);
   document.addEventListener("keydown", onKey);
   applyTheme("neutral");
   U.screen = "title";
   R();
   // debugging handle (also used by the browser smoke test)
-  window.SB = { U, R, doAct, passTime, save, load, serialize: () => serialize(U.ctx) };
+  window.SB = { U, R, doAct, passTime, save, load, dev: devState, serialize: () => serialize(U.ctx) };
 }
