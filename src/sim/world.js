@@ -1,6 +1,7 @@
 // World generation and the tick scheduler. Every system registers on the bus;
 // time only moves through advanceTime(), which emits slot/day/week/month/year.
 
+import { wireMods } from "../core/mods.js";
 import { blankState, makeContext } from "../core/state.js";
 import { advance } from "../core/clock.js";
 import { DATA } from "../data/index.js";
@@ -109,6 +110,7 @@ function seedRelations(ctx) {
 /** wire every simulation system onto the bus (also called after loading a save) */
 export function registerSystems(ctx) {
   registerWorldFx();
+  wireMods(ctx);
   const { bus } = ctx;
   bus.on("event", (e) => onEvent(ctx, e), 10);
   bus.on("leaderDied", (n) => { if (F(ctx, n.fac)?.leader === n.id) succession(ctx, n.fac); }, 10);

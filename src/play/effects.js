@@ -1,0 +1,105 @@
+// Player-side effects and conditions for the data DSL. World effects live in
+// sim/effects.js; these write to the player, their standing and their people.
+//
+// Effects:
+//   money {v} · hp {v} (negative hurts; never kills) · xp {v} · meter {k: pressure|moral|power, v}
+//   item {id, n} · takeItem {id, n} · standing {f, v, why} · opinion {n, v, note} · bond {n, t, v}
+//   trait {id} · lore {tpl} · journal {text, tone} · party {n} (joins you) · leave {n}
+//   opBoost {o, m, you} (help or hinder a running operation)
+//   skill {k, v} · lose {slots} · flag {k, v} · goal {n, t, target} · joinFaction {f} · rumor {text, d, rel}
+//
+// Conditions (storylet `req`): see COND below; each takes the condition object and
+// the current scope and returns true/false.
+
+import { registerFx, hasFx } from "../core/fx.js";
+import { clamp, nextId } from "../core/state.js";
+import { moonPhase, isNight } from "../core/clock.js";
+import { F, N, D, today, alive, active, atWar, hostile, ctl, topController } from "../sim/util.js";
+import { relate } from "../sim/relations.js";
+import { level } from "../sim/veil.js";
+import {
+  P, kit, meter, heal, hurt, money, gainXP, give, take, deed, remember, addTrait, journal, here, has, standing, stat, skill, hasFlag,
+} from "./character.js";
+
+let done = false;
+export function registerPlayFx() {
+  if (done || hasFx("money")) { done = true; return; }
+  done = true;
+  registerFx("money", (ctx, e) => money(ctx, e.v));
+  registerFx("hp", (ctx, e) => (e.v >= 0 ? heal(ctx, e.v) : P(ctx).hp > 1 && hurt(ctx, Math.min(-e.v, P(ctx).hp - 1))));
+  registerFx("xp", (ctx, e) => gainXP(ctx, e.v));
+  registerFx("meter", (ctx, e) => meter(ctx, e.k, e.v));
+  registerFx("item", (ctx, e) => give(ctx, e.id, e.n || 1));
+  registerFx("takeItem", (ctx, e) => take(ctx, e.id, e.n || 1));
+  registerFx("standing", (ctx, e) => e.f && deed(ctx, e.f, e.v, e.why || "Something you did"));
+  registerFx("opinion", (ctx, e) => remember(ctx, N(ctx, e.n), e.v, e.note || null));
+  registerFx("bond", (ctx, e) => N(ctx, e.n) && relate(ctx, "you", e.n, e.t, e.v ?? 50));
+  registerFx("trait", (ctx, e) => addTrait(ctx, e.id));
+  registerFx("lore", (ctx, e) => { P(ctx).lore[e.tpl] = true; });
+  registerFx("journal", (ctx, e) => journal(ctx, e.text, e.tone || ""));
+  registerFx("party", (ctx, e) => { const p = P(ctx); if (N(ctx, e.n) && !p.party.includes(e.n) && p.party.length < 3) { p.party.push(e.n); journal(ctx, `${N(ctx, e.n).name} is with you now.`, "good"); } });
+  registerFx("leave", (ctx, e) => { const p = P(ctx); p.party = p.party.filter((x) => x !== e.n); });
+  registerFx("skill", (ctx, e) => { const p = P(ctx); p.skills[e.k] = clamp((p.skills[e.k] || 0) + e.v, 0, 5); });
+  registerFx("lose", (ctx, e) => { P(ctx).lost += e.slots || 1; });
+  registerFx("flag", (ctx, e) => { P(ctx).flags[e.k] = e.v ?? true; });
+  registerFx("goal", (ctx, e) => { const n = N(ctx, e.n); if (n) n.goal = { t: e.t, target: e.target || null, since: today(ctx) }; });
+  registerFx("joinFaction", (ctx, e) => { const p = P(ctx); p.fac = e.f; p.rank = 0; journal(ctx, `You are one of ${ctx.data.FACTIONS[e.f].n} now.`, "good"); });
+  registerFx("sellLoot", (ctx) => { const p = P(ctx); let t = 0; for (const id of Object.keys(p.inv)) if (ctx.data.ITEMS[id].loot) { t += ctx.data.ITEMS[id].price * p.inv[id]; delete p.inv[id]; } if (t) money(ctx, t); });
+  registerFx("opBoost", (ctx, e) => { const o = ctx.S.world.ops[e.o]; if (o) { o.boost = (o.boost || 1) * e.m; if (e.you) o.you = e.you; } });
+  registerFx("rumor", (ctx, e) => {
+    const h = here(ctx);
+    ctx.S.world.rumors.push({ id: nextId(ctx.S, "r"), day: today(ctx), city: P(ctx).city, d: e.d || h.dId, t: "story", text: e.text, rel: e.rel ?? 0.7, true: true, heat: 15, facs: e.facs || [], npcs: e.npcs || [] });
+  });
+}
+
+const cmp = (v, c) => (c.gte === undefined || v >= c.gte) && (c.lte === undefined || v <= c.lte) && (c.eq === undefined || v === c.eq);
+const val = (x, scope) => (typeof x === "string" && x[0] === "$" ? scope[x.slice(1)] : x);
+
+/** condition checks; each (ctx, c, scope) => bool */
+export const COND = {
+  kind: (ctx, c) => c.in.includes(P(ctx).kind),
+  notKind: (ctx, c) => !c.in.includes(P(ctx).kind),
+  lineage: (ctx, c) => c.in.includes(P(ctx).lin),
+  night: (ctx) => isNight(ctx.S.time.slot),
+  day: (ctx) => !isNight(ctx.S.time.slot),
+  moon: (ctx, c) => moonPhase(ctx.S.time.day, ctx.S.time.moonOff || 0).name === c.is,
+  use: (ctx, c) => c.in.includes(here(ctx).place.use),
+  city: (ctx, c) => c.in.includes(P(ctx).city),
+  strain: (ctx, c) => cmp(here(ctx).d.strain, c),
+  danger: (ctx, c) => cmp(here(ctx).d.danger, c),
+  pros: (ctx, c) => cmp(here(ctx).d.pros, c),
+  control: (ctx, c, s) => cmp(ctl(here(ctx).d, val(c.f, s)), c),
+  topControl: (ctx, c, s) => topController(here(ctx).d) === val(c.f, s),
+  veil: (ctx, c) => (level(here(ctx).d.strain)?.id || "calm") === c.is,
+  standing: (ctx, c, s) => cmp(standing(ctx, val(c.f, s)), c),
+  money: (ctx, c) => cmp(P(ctx).money, c),
+  pressure: (ctx, c) => cmp(P(ctx).m.pressure, c),
+  moral: (ctx, c) => cmp(P(ctx).m.moral, c),
+  power: (ctx, c) => cmp(P(ctx).m.power, c),
+  lvl: (ctx, c) => cmp(P(ctx).lvl, c),
+  stat: (ctx, c) => cmp(stat(ctx, c.k), c),
+  skill: (ctx, c) => cmp(skill(ctx, c.k), c),
+  has: (ctx, c) => has(ctx, c.item),
+  flag: (ctx, c) => !!P(ctx).flags[c.k] === (c.v ?? true),
+  pflag: (ctx, c) => hasFlag(ctx, c.k),
+  member: (ctx, c, s) => (c.f ? P(ctx).fac === val(c.f, s) : !!P(ctx).fac) === (c.v ?? true),
+  war: (ctx, c, s) => atWar(ctx, val(c.a, s), val(c.b, s)),
+  hostile: (ctx, c, s) => hostile(ctx, val(c.a, s), val(c.b, s)),
+  alive: (ctx, c) => !!F(ctx, c.f)?.alive,
+  threat: (ctx, c) => Object.values(ctx.S.world.threats).some((t) => t.active && t.city === P(ctx).city && (!c.id || t.id === c.id) && t.stage >= (c.gte || 0)),
+  party: (ctx, c) => cmp(P(ctx).party.length, c),
+  seen: (ctx, c) => !!P(ctx).seen[c.id] === (c.v ?? true),
+  chance: (ctx, c) => ctx.rng.chance(c.p),
+  hp: (ctx, c) => cmp(P(ctx).hp, c),
+  tally: (ctx, c) => cmp(P(ctx).stats[c.k] || 0, c),
+  not: (ctx, c, s) => !testAll(ctx, [c.c], s),
+  any: (ctx, c, s) => c.of.some((x) => testAll(ctx, [x], s)),
+};
+export function testAll(ctx, conds = [], scope = {}) {
+  for (const c of conds) {
+    const fn = COND[c.q];
+    if (!fn) throw new Error(`unknown condition "${c.q}"`);
+    if (!fn(ctx, c, scope)) return false;
+  }
+  return true;
+}

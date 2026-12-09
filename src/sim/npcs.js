@@ -124,7 +124,7 @@ export function killNPC(ctx, n, cause, killer = null, opts = {}) {
   n.status = "dead"; n.deathDay = today(ctx); n.cause = cause; n.killer = killer;
   if (n.op) { const op = ctx.S.world.ops[n.op]; if (op) op.crew = op.crew.filter((x) => x !== n.id); n.op = null; }
   ctx.S.world.stats.deaths++;
-  const kf = killer ? N(ctx, killer)?.fac || (ctx.S.world.factions[killer] ? killer : null) : opts.byFac || null;
+  const kf = killer === "you" ? ctx.S.player?.fac || null : killer ? N(ctx, killer)?.fac || (ctx.S.world.factions[killer] ? killer : null) : opts.byFac || null;
   record(ctx, {
     t: "death", city: n.city, d: n.home, npcs: [n.id, killer].filter(Boolean), facs: [n.fac, kf].filter(Boolean),
     text: `${n.name}${n.fac ? ` of ${facName(ctx, n.fac)}` : ""} ${cause}.`,
@@ -136,7 +136,7 @@ export function killNPC(ctx, n, cause, killer = null, opts = {}) {
     if (!alive(other)) continue;
     if (["lover", "kin", "sire", "pack", "friend", "mentor"].includes(e.t)) {
       other.drives.fear = clamp(other.drives.fear + 0.1, 0, 1);
-      if (killer && N(ctx, killer) && killer !== other.id && (["lover", "kin", "sire"].includes(e.t) || ctx.rng.chance(0.3))) {
+      if (killer && (N(ctx, killer) || killer === "you") && killer !== other.id && (["lover", "kin", "sire"].includes(e.t) || ctx.rng.chance(0.3))) {
         relate(ctx, other.id, killer, "grudge", 60 + e.v * 0.4);
         if (!other.goal || other.goal.t !== "avenge") other.goal = { t: "avenge", target: killer, since: today(ctx) };
       }
@@ -200,7 +200,7 @@ function feed(ctx, n) {
 /** goals: rise, avenge, love, defect, flee, protect */
 export function refreshGoal(ctx, n) {
   const { rng } = ctx;
-  if (n.goal?.t === "avenge" && alive(N(ctx, n.goal.target))) return;
+  if (n.goal?.t === "avenge" && (n.goal.target === "you" ? ctx.S.player && !ctx.S.player.dead : alive(N(ctx, n.goal.target)))) return;
   const opts = [];
   if (n.fac && n.rank < 3) opts.push(["rise", n.drives.ambition * 2]);
   if (n.drives.love > 0.4) opts.push(["love", n.drives.love]);
@@ -217,6 +217,7 @@ function actOnGoal(ctx, n) {
   const g = n.goal;
   switch (g.t) {
     case "avenge": {
+      if (g.target === "you") return; // vengeance against the player arrives as a storylet
       const t = N(ctx, g.target);
       if (!alive(t)) { n.goal = null; return; }
       if (t.city !== n.city || !rng.chance(0.05)) return;

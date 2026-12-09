@@ -1,0 +1,283 @@
+// Player actions. Every action costs time (slots); the world moves while you act.
+// act(ctx, id, arg) is the only way the player spends time outside combat and storylets.
+
+import { SLOTS_PER_DAY, isNight } from "../core/clock.js";
+import { N, F, D, today, alive, active, npcs, facName, hostile, friendly, topController, ctl } from "../sim/util.js";
+import { presentAt } from "../sim/npcs.js";
+import { rumorsIn } from "../sim/rumors.js";
+import { lowerStrain } from "../sim/veil.js";
+import { advanceTime } from "../sim/world.js";
+import {
+  P, kit, here, stat, skill, check, maxHP, heal, meter, money, gainXP, deed, remember, journal, standing, opinion, take, equip, has,
+} from "./character.js";
+import { invalidateMods as invalidate } from "../core/mods.js";
+import { relieve, erupt } from "./meters.js";
+import { startCombat } from "./combat.js";
+import { maybeStorylet } from "./storylets.js";
+
+const near = (ctx, loc) => presentAt(ctx, loc, ctx.S.time.slot).filter((n) => !P(ctx).party.includes(n.id));
+const usesHere = (ctx, list) => list.includes(here(ctx).place.use);
+const knowsOp = (ctx, id) => P(ctx).knownOps?.includes(id) && ctx.S.world.ops[id];
+
+export const ACTIONS = {
+  go: {
+    n: "Go", slots: (ctx, loc) => (loc.split("/")[0] === here(ctx).dId ? 0 : 1), trigger: "arrive", chance: (ctx) => (isNight(ctx.S.time.slot) ? 0.4 : 0.25),
+    avail: (ctx, loc) => { const [d, pl] = (loc || "").split("/"); return D(ctx, d)?.city === P(ctx).city && D(ctx, d).places.some((x) => x.id === pl) && loc !== P(ctx).loc || "You can't get there from here."; },
+    run: (ctx, loc) => { P(ctx).loc = loc; noticeOps(ctx); return { text: `You go to ${here(ctx).place.n}, ${here(ctx).d.n}.` }; },
+  },
+  travel: {
+    n: "Travel to another city", slots: 5, cost: 60, trigger: "arrive", chance: 0.5,
+    avail: (ctx, city) => (ctx.data.CITIES[city] && city !== P(ctx).city ? (P(ctx).money >= 60 || "The trip costs $60.") : "Pick another city."),
+    run: (ctx, city) => {
+      const p = P(ctx); money(ctx, -60);
+      p.city = city;
+      if (p.home.startsWith(`${city}.`)) p.loc = p.home;
+      else {
+        const opts = ctx.S.world.cities[city].districts.flatMap((id) => D(ctx, id).places.filter((x) => ["social", "public"].includes(x.use)).map((x) => `${id}/${x.id}`));
+        p.loc = ctx.rng.pick(opts);
+      }
+      p.party = p.party.filter((id) => N(ctx, id)?.city === city || ctx.rng.chance(0.7));
+      for (const id of p.party) { const n = N(ctx, id); if (n) n.city = city; }
+      return { text: `A long day on the road. You reach ${ctx.data.CITIES[city].n}.` };
+    },
+  },
+  rest: {
+    n: "Sleep", slots: (ctx) => SLOTS_PER_DAY - ctx.S.time.slot, trigger: "rest", chance: 0.2,
+    avail: (ctx) => P(ctx).loc === P(ctx).home || "You can only really sleep at home.",
+    run: (ctx) => { heal(ctx, maxHP(ctx) * 0.4); meter(ctx, "power", 10); return { text: "You sleep." }; },
+  },
+  wait: { n: "Wait", slots: 1, trigger: "ambient", chance: 0.15, avail: () => true, run: () => ({ text: "Time passes." }) },
+  work: {
+    n: "Work a shift", slots: 2, trigger: "work", chance: 0.3,
+    avail: (ctx) => usesHere(ctx, ["work"]) || "There's no work here.",
+    run: (ctx) => { const pay = money(ctx, 30 + P(ctx).lvl * 6 + skill(ctx, "streetwise") * 4 + Math.round(here(ctx).d.pros / 5)); gainXP(ctx, 6); return { text: `A long shift. +$${pay}.` }; },
+  },
+  train: {
+    n: "Train", slots: 2,
+    avail: (ctx, k) => (["str", "spd", "end"].includes(k) ? (usesHere(ctx, ["public", "social", "home", "wild"]) || "Nowhere to train here.") : "Train what?"),
+    run: (ctx, k) => {
+      const p = P(ctx); p.train ||= {}; p.train[k] = (p.train[k] || 0) + 1; gainXP(ctx, 10);
+      if (p.train[k] >= 4 + p.base[k]) { p.train[k] = 0; p.base[k]++; invalidate(ctx); return { text: `Your ${ctx.data.STATS[k].n} improves.` }; }
+      return { text: "You push yourself until it hurts." };
+    },
+  },
+  study: {
+    n: "Study", slots: 2,
+    avail: (ctx, k) => (ctx.data.SKILLS[k] ? (usesHere(ctx, ["sacred", "public", "home", "work"]) || "This isn't the place for it.") : "Study what?"),
+    run: (ctx, k) => {
+      const p = P(ctx); p.study ||= {}; p.study[k] = (p.study[k] || 0) + 1; gainXP(ctx, 8);
+      if ((p.skills[k] || 0) < 5 && p.study[k] >= 3 * ((p.skills[k] || 0) + 1)) { p.study[k] = 0; p.skills[k] = (p.skills[k] || 0) + 1; return { text: `Your ${ctx.data.SKILLS[k].n} improves to ${p.skills[k]}.` }; }
+      return { text: "Hours of reading. Some of it sticks." };
+    },
+  },
+  listen: {
+    n: "Listen for rumors", slots: 1, trigger: "listen", chance: 0.35,
+    avail: (ctx) => usesHere(ctx, ["social", "public", "neutral", "work"]) || "Nobody's talking here.",
+    run: (ctx) => {
+      const p = P(ctx); p.heard ||= [];
+      const fresh = rumorsIn(ctx, p.city).filter((r) => !p.heard.includes(r.id));
+      const got = fresh.slice(0, 1 + (check(ctx, { stat: "cha", skill: "streetwise", dc: 11 }).ok ? 2 : 0));
+      p.heard.push(...got.map((r) => r.id));
+      if (p.heard.length > 200) p.heard.splice(0, p.heard.length - 200);
+      const ops = Object.values(ctx.S.world.ops).filter((o) => o.city === p.city && !p.knownOps?.includes(o.id));
+      const op = ctx.rng.chance(0.35) ? ctx.rng.pick(ops) : null;
+      if (op) learnOp(ctx, op);
+      const lines = got.map((r) => `"${r.text}"${r.rel < 0.5 ? " (you're not sure you believe it)" : ""}`);
+      if (op) lines.push(`Word is ${facName(ctx, op.fac)} are planning something in ${D(ctx, op.d).n}.`);
+      return { text: lines.length ? lines.join(" ") : "Nothing you haven't heard.", rumors: got.map((r) => r.id) };
+    },
+  },
+  talk: {
+    n: "Talk to", slots: 1, trigger: "talk", chance: 0.4,
+    avail: (ctx, id) => (near(ctx, P(ctx).loc).some((n) => n.id === id) ? true : "They aren't here."),
+    run: (ctx, id) => {
+      const p = P(ctx), n = N(ctx, id);
+      ctx.S.focus = id;
+      p.known ||= {};
+      const r = check(ctx, { stat: "cha", skill: "persuasion", dc: 10 + (opinion(n) < 0 ? 5 : 0) + n.rank });
+      const k = (p.known[id] ||= {});
+      k.met = today(ctx);
+      if (r.ok) {
+        remember(ctx, n, 6, null);
+        k.fac = true; if (r.margin >= 4) k.goal = true; if (r.margin >= 8) k.kind = true;
+        return { text: `You talk with ${n.name}. ${n.fac && k.fac ? `They're with ${facName(ctx, n.fac)}.` : "They don't run with anyone."}${k.goal && n.goal ? ` They let slip what they want: ${GOAL_WORDS[n.goal.t] || "something they won't name"}.` : ""}` };
+      }
+      remember(ctx, n, -2, null);
+      return { text: `${n.name} isn't in a talking mood.` };
+    },
+  },
+  relief: {
+    n: "Ease the pressure", slots: (ctx, rid) => (kit(ctx).relief.find((r) => r.id === rid)?.victim ? 1 : 2), trigger: "feed", chance: 0.25,
+    avail: (ctx, rid) => {
+      const R = kit(ctx).relief.find((r) => r.id === rid);
+      if (!R) return "You can't do that.";
+      if (R.night && !isNight(ctx.S.time.slot)) return "Not in daylight.";
+      if (R.item && !has(ctx, R.item)) return `You need a ${ctx.data.ITEMS[R.item].n.toLowerCase()}.`;
+      if (R.money && P(ctx).money < -R.money) return "You can't afford it.";
+      return usesHere(ctx, R.use) || "Not here.";
+    },
+    run: (ctx, rid) => relieve(ctx, rid),
+  },
+  patrol: {
+    n: "Patrol the district", slots: 2, trigger: "patrol", chance: 0.6,
+    avail: () => true,
+    run: (ctx) => {
+      const h = here(ctx);
+      if (ctx.rng.chance(h.d.danger / 140)) {
+        const tpl = pickCreature(ctx);
+        startCombat(ctx, { foes: [{ tpl }], why: `Patrolling ${h.d.n}`, deadly: h.d.danger >= 60 && isNight(ctx.S.time.slot) && P(ctx).lvl >= 3 });
+        return { text: `Something in ${h.d.n} was waiting for someone like you.`, combat: true };
+      }
+      h.d.danger = Math.max(0, h.d.danger - 2);
+      const top = topController(h.d);
+      if (top && standing(ctx, top) >= 10) deed(ctx, top, 1, `Kept watch over ${h.d.n}`, { spread: false });
+      noticeOps(ctx);
+      gainXP(ctx, 5);
+      return { text: `You walk ${h.d.n} until your feet ache. Quiet, for now.` };
+    },
+  },
+  hunt: {
+    n: "Go after", slots: 1,
+    avail: (ctx, id) => { const n = N(ctx, id); return active(n) && near(ctx, P(ctx).loc).includes(n) || (active(n) && near(ctx, `${here(ctx).dId}/*`).includes(n)) || "You don't know where they are right now."; },
+    run: (ctx, id) => { startCombat(ctx, { foes: [{ npc: id }], why: `Going after ${N(ctx, id).name}` }); return { text: "You make your move.", combat: true }; },
+  },
+  joinop: {
+    n: "Join an operation", slots: 2,
+    avail: (ctx, id) => { const o = knowsOp(ctx, id); if (!o) return "You don't know about that."; return (o.fac === P(ctx).fac || standing(ctx, o.fac) >= 15) || `${facName(ctx, o.fac)} don't trust you enough.`; },
+    run: (ctx, id) => {
+      const o = ctx.S.world.ops[id], p = P(ctx);
+      o.boost = (o.boost || 1) * 1.3; o.you = "join"; p.loc = `${o.d}/${D(ctx, o.d).places[0].id}`;
+      const def = o.target && ctx.data.FACTIONS[o.target] ? npcs(ctx, (n) => active(n) && n.fac === o.target && n.home.startsWith(`${o.d}/`))[0] : null;
+      if (def && ["raid", "expand", "hunt"].includes(o.type) && ctx.rng.chance(0.6)) {
+        startCombat(ctx, { foes: [{ npc: def.id }], why: `With ${facName(ctx, o.fac)} in ${D(ctx, o.d).n}`, lethal: false });
+        return { text: `You go in with ${facName(ctx, o.fac)}. ${def.name} is waiting.`, combat: true };
+      }
+      return { text: `You lend ${facName(ctx, o.fac)} a hand in ${D(ctx, o.d).n}.` };
+    },
+  },
+  warnop: {
+    n: "Warn the target", slots: 1,
+    avail: (ctx, id) => { const o = knowsOp(ctx, id); return (o && o.target && ctx.data.FACTIONS[o.target] && o.target !== P(ctx).fac) || "There's no one to warn."; },
+    run: (ctx, id) => {
+      const o = ctx.S.world.ops[id];
+      o.boost = (o.boost || 1) * 0.7; o.you = "warn";
+      deed(ctx, o.target, 6, `Warned them about ${facName(ctx, o.fac)}`);
+      if (ctx.rng.chance(0.4)) { deed(ctx, o.fac, -8, "Tipped off their target"); return { text: `You get word to ${facName(ctx, o.target)}. Someone saw you do it.` }; }
+      return { text: `You get word to ${facName(ctx, o.target)}.` };
+    },
+  },
+  sabotage: {
+    n: "Sabotage an operation", slots: 2,
+    avail: (ctx, id) => (knowsOp(ctx, id) ? (knowsOp(ctx, id).fac !== P(ctx).fac || "That's your own side.") : "You don't know about that."),
+    run: (ctx, id) => {
+      const o = ctx.S.world.ops[id];
+      const r = check(ctx, { stat: "spd", skill: "stealth", dc: 13 });
+      if (r.ok) { o.boost = (o.boost || 1) * 0.5; o.you = "sabotage"; gainXP(ctx, 20); return { text: `You quietly wreck ${facName(ctx, o.fac)}'s plans in ${D(ctx, o.d).n}.` }; }
+      deed(ctx, o.fac, -12, "Caught sabotaging them");
+      const guard = o.crew.map((c) => N(ctx, c)).find((n) => active(n));
+      if (guard) { startCombat(ctx, { foes: [{ npc: guard.id }], why: "Caught in the act", lethal: false }); return { text: `${guard.name} catches you at it.`, combat: true }; }
+      return { text: "You're seen and have to run." };
+    },
+  },
+  joinfaction: {
+    n: "Ask to join", slots: 1,
+    avail: (ctx, f) => {
+      const p = P(ctx), FD = ctx.data.FACTIONS[f];
+      if (!FD || !F(ctx, f).alive) return "They're gone.";
+      if (p.fac) return `You already answer to ${facName(ctx, p.fac)}.`;
+      const fits = FD.crime || FD.kinds.some(([l]) => l.startsWith(`${p.kind}.`)) || (FD.bloc === "watch" && ["mortal", "practitioner"].includes(p.kind));
+      if (!fits) return `${FD.n} don't take your kind.`;
+      return standing(ctx, f) >= 30 || `${FD.n} don't know you well enough (${standing(ctx, f)}/30).`;
+    },
+    run: (ctx, f) => { const p = P(ctx); p.fac = f; p.rank = 0; deed(ctx, f, 10, "Joined"); journal(ctx, `You are one of ${facName(ctx, f)} now.`, "good"); return { text: `${facName(ctx, f)} take you in.` }; },
+  },
+  use: {
+    n: "Use", slots: 0,
+    avail: (ctx, id) => (has(ctx, id) && ctx.data.ITEMS[id]?.use && !ctx.data.ITEMS[id].use.dmg) || "You can't use that here.",
+    run: (ctx, id) => {
+      const it = ctx.data.ITEMS[id], u = it.use;
+      if (u.only && !u.only.includes(kit(ctx).kind)) return { ok: false, text: `${it.n} does nothing for you.` };
+      take(ctx, id);
+      if (u.heal) heal(ctx, u.heal); if (u.power) meter(ctx, "power", u.power); if (u.pressure) meter(ctx, "pressure", u.pressure);
+      return { text: `You use the ${it.n.toLowerCase()}.` };
+    },
+  },
+  equip: { n: "Equip", slots: 0, avail: (ctx, id) => (has(ctx, id) && ctx.data.ITEMS[id]?.slot) || "You can't equip that.", run: (ctx, id) => { equip(ctx, id); return { text: `You equip the ${ctx.data.ITEMS[id].n.toLowerCase()}.` }; } },
+};
+
+const GOAL_WORDS = { rise: "to climb", avenge: "revenge", love: "someone to love", defect: "out", flee: "to get out of town", join: "somewhere to belong", protect: "to keep their people safe" };
+
+function pickCreature(ctx) {
+  const p = P(ctx);
+  const th = Object.values(ctx.S.world.threats).find((t) => t.active && t.city === p.city);
+  if (th && ctx.rng.chance(0.4)) return ctx.data.LINEAGE_FOE[ctx.data.THREATS[th.id].lineage] || "revenant";
+  const pool = p.lvl < 3 ? ["thinwisp", "hound", "fledge", "ghoul", "thug"] : p.lvl < 6 ? ["revenant", "hound", "fledge", "werewolf", "haunt", "ghoul"] : ["ripper", "wendigo", "wraith", "abyssal", "redcap"];
+  return ctx.rng.pick(pool);
+}
+function learnOp(ctx, op) { const p = P(ctx); p.knownOps ||= []; if (!p.knownOps.includes(op.id)) p.knownOps.push(op.id); }
+/** being in a district where an operation is running lets you notice it */
+function noticeOps(ctx) {
+  const h = here(ctx);
+  for (const o of Object.values(ctx.S.world.ops)) if (o.d === h.dId && ctx.rng.chance(0.5 + skill(ctx, "investigation") * 0.08)) learnOp(ctx, o);
+}
+
+// ---------------- the act loop ----------------
+export function act(ctx, id, arg) {
+  const p = P(ctx);
+  if (!p || p.dead) return { ok: false, text: "You're dead." };
+  if (ctx.S.combat || ctx.S.story) return { ok: false, text: "Finish what's in front of you first." };
+  const A = ACTIONS[id];
+  if (!A) return { ok: false, text: `Unknown action ${id}.` };
+  const av = A.avail(ctx, arg);
+  if (av !== true) return { ok: false, text: typeof av === "string" ? av : "Not now." };
+  const res = A.run(ctx, arg) || {};
+  if (res.ok === false) return res;
+  ctx.S.focus = A === ACTIONS.talk ? arg : null;
+  const slots = (typeof A.slots === "function" ? A.slots(ctx, arg) : A.slots) + p.lost;
+  p.lost = 0;
+  if (res.text) journal(ctx, res.text);
+  if (slots) advanceTime(ctx, slots);
+  if (p.dead) return { ok: true, ...res };
+  if (p.m.pressure >= 100) erupt(ctx);
+  if (!ctx.S.combat && !ctx.S.story && A.trigger) maybeStorylet(ctx, A.trigger, typeof A.chance === "function" ? A.chance(ctx) : A.chance ?? 0.3);
+  if (!ctx.S.combat && !ctx.S.story && slots) maybeStorylet(ctx, "ambient", 0.06 * slots);
+  if (!ctx.S.combat && !ctx.S.story) maybeStorylet(ctx, "hunted", 0.5);
+  return { ok: true, ...res };
+}
+
+/** every action the player could take right now, with args (for the UI and bots) */
+export function available(ctx) {
+  const p = P(ctx), h = here(ctx), out = [];
+  const add = (id, arg, label) => { if (ACTIONS[id].avail(ctx, arg) === true) out.push({ id, arg, label }); };
+  for (const id of ctx.S.world.cities[p.city].districts) for (const pl of D(ctx, id).places) add("go", `${id}/${pl.id}`, `Go to ${pl.n} (${D(ctx, id).n})`);
+  for (const c of ctx.data.CITY_IDS) add("travel", c, `Travel to ${ctx.data.CITIES[c].n}`);
+  for (const k of ["rest", "wait", "work", "listen", "patrol"]) add(k, undefined, ACTIONS[k].n);
+  for (const k of ["str", "spd", "end"]) add("train", k, `Train ${ctx.data.STATS[k].n}`);
+  for (const k of Object.keys(ctx.data.SKILLS)) add("study", k, `Study ${ctx.data.SKILLS[k].n}`);
+  for (const r of kit(ctx).relief) add("relief", r.id, r.n);
+  for (const n of near(ctx, p.loc)) { add("talk", n.id, `Talk to ${n.name}`); add("hunt", n.id, `Attack ${n.name}`); }
+  for (const id of p.knownOps || []) { add("joinop", id, `Join ${facName(ctx, ctx.S.world.ops[id]?.fac)}`); add("warnop", id, "Warn their target"); add("sabotage", id, "Sabotage it"); }
+  for (const f of ctx.data.FACTION_IDS) add("joinfaction", f, `Join ${facName(ctx, f)}`);
+  for (const id of Object.keys(p.inv)) { add("use", id, `Use ${ctx.data.ITEMS[id].n}`); if (p.eq[ctx.data.ITEMS[id].slot] !== id) add("equip", id, `Equip ${ctx.data.ITEMS[id].n}`); }
+  return out;
+}
+
+/** the world reports back on operations the player touched */
+export function onOpEnd(ctx, op, ok, aborted) {
+  const p = P(ctx); if (!p) return;
+  if (p.knownOps) p.knownOps = p.knownOps.filter((id) => id !== op.id && ctx.S.world.ops[id]);
+  if (!op.you || aborted) return;
+  const where = D(ctx, op.d).n;
+  if (op.you === "join") {
+    deed(ctx, op.fac, ok ? 8 : 3, ok ? `Helped them in ${where}` : `Stood with them in ${where}`);
+    if (ok) { gainXP(ctx, 35); money(ctx, 40); }
+    journal(ctx, `${facName(ctx, op.fac)}'s move in ${where} ${ok ? "worked. They won't forget you were there." : "failed, but you were there."}`, ok ? "good" : "");
+  } else if (op.you === "warn" && !ok) {
+    deed(ctx, op.target, 5, `Their warning in ${where} held`);
+    journal(ctx, `Your warning paid off: ${facName(ctx, op.fac)} came up empty in ${where}.`, "good");
+  } else if (op.you === "sabotage" && !ok) {
+    gainXP(ctx, 25);
+    if (op.target && ctx.data.FACTIONS[op.target]) deed(ctx, op.target, 6, `Wrecked a move against them in ${where}`, { spread: false });
+    journal(ctx, `${facName(ctx, op.fac)}'s plans in ${where} fell apart. You know why.`, "good");
+  }
+}
