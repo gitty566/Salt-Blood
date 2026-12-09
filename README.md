@@ -27,12 +27,12 @@
 
 There are no scripted chapters. What happens comes from the simulation, from 160+ storylets that react to what's going on around you, and from what you choose to do with your nature.
 
-| | |
-|---|---|
-| **14** kinds · **58** lineages | **84** progression paths · **420** path nodes |
-| **98** origin abilities | **24** factions in **6** blocs |
-| **4** cities · **27** simulated districts | **5** realms of the Beyond |
-| **8** threats with their own agendas | **162** storylets · **72** items · **81** enemy types |
+<table>
+  <tr><td><b>14</b> kinds · <b>58</b> lineages</td><td><b>84</b> progression paths · <b>420</b> path nodes</td></tr>
+  <tr><td><b>98</b> origin abilities</td><td><b>24</b> factions in <b>6</b> blocs</td></tr>
+  <tr><td><b>4</b> cities · <b>27</b> simulated districts</td><td><b>5</b> realms of the Beyond</td></tr>
+  <tr><td><b>8</b> threats with their own agendas</td><td><b>162</b> storylets · <b>72</b> items · <b>81</b> enemy types</td></tr>
+</table>
 
 ---
 
