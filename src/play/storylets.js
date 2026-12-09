@@ -27,39 +27,58 @@ import { startCombat } from "./combat.js";
 const S_ = (ctx) => ctx.S.story;
 
 // ---------------- casting ----------------
-function castNPC(ctx, r, scope, taken) {
+/** the NPCs a role draws from, by where it looks ("here" | "district" | city) */
+export function rolePool(ctx, r) {
   const p = P(ctx), h = here(ctx);
-  let pool;
+  const ok = r.status === "dead" ? (n) => n.status === "dead" && today(ctx) - n.deathDay <= (r.within ?? 60) : alive;
+  if (r.focus) return ctx.S.focus && N(ctx, ctx.S.focus) ? [N(ctx, ctx.S.focus)] : [];
+  if (r.where === "here") return r.status === "dead" ? [] : presentAt(ctx, p.loc, ctx.S.time.slot);
+  if (r.where === "district") return npcs(ctx, (n) => ok(n) && (n.home.startsWith(`${h.dId}/`) || (whereIs(ctx, n) || "").startsWith(`${h.dId}/`)));
+  return npcs(ctx, (n) => ok(n) && n.city === p.city);
+}
+
+/** does one NPC fit a role? (shared by storylet casting and world abilities) */
+export function fitsRole(ctx, r, n, scope = {}, taken = null) {
+  const p = P(ctx);
+  if (!n || taken?.has(n.id)) return false;
+  if (r.inParty ? !p.party.includes(n.id) : p.party.includes(n.id)) return false;
+  if (r.status === "dead" ? n.status !== "dead" : r.status !== "any" && !active(n)) return false;
+  const fac = r.fac ? [].concat(r.fac).map((f) => (f[0] === "$" ? scope[f.slice(1)] : f)) : null;
+  if (fac && !fac.includes(n.fac)) return false;
+  if (r.notFac && [].concat(r.notFac).map((f) => (f[0] === "$" ? scope[f.slice(1)] : f)).includes(n.fac)) return false;
+  if (r.noFac && n.fac) return false;
+  if (r.kind && !r.kind.includes(n.kind)) return false;
+  if (r.notKind && r.notKind.includes(n.kind)) return false;
+  if (r.lineage && !r.lineage.includes(n.lineage)) return false;
+  if (r.rank && !((r.rank.gte ?? 0) <= n.rank && n.rank <= (r.rank.lte ?? 9))) return false;
+  if (r.leader !== undefined && !!n.leader !== r.leader) return false;
+  if (r.withYou && relOf(ctx, "you", n.id)?.t !== r.withYou) return false;
+  if (r.opinion && !((r.opinion.gte ?? -101) <= opinion(n) && opinion(n) <= (r.opinion.lte ?? 101))) return false;
+  if (r.goal && n.goal?.t !== r.goal) return false;
+  if (r.goalYou && !(n.goal?.t === "avenge" && n.goal.target === "you")) return false;
+  if (r.hostileToYou && !(n.fac && standing(ctx, n.fac) <= -25) && opinion(n) > -40) return false;
+  if (r.hostileToYou && (p.flags.glamoured || 0) >= today(ctx) && !r.seeThrough) return false; // wearing another face: they don't know you
+  if (r.hostileTo) { const hf = r.hostileTo[0] === "$" ? scope[r.hostileTo.slice(1)] : r.hostileTo; if (!n.fac || !hostile(ctx, n.fac, hf)) return false; }
+  if (r.mortalFront && !(n.fac && ctx.data.FACTIONS[n.fac].crime)) return false;
+  if (r.relTo) { const e = relOf(ctx, n.id, scope[r.relTo.role]); if (!e || e.t !== r.relTo.t) return false; }
+  // origins: bonds the player holds over this NPC, and NPCs they made
+  const b = p.bonds?.[n.id];
+  if (r.bond && b?.t !== r.bond) return false;
+  if (r.noBond && b) return false;
+  if (r.notYours && n.sire === "you") return false;
+  if (r.yours && n.sire !== "you") return false;
+  if (r.noLeader && n.leader) return false;
+  // someone breaking faith with their own: already defecting, or close to it (the same line npcs.js uses)
+  if (r.oathbreaker && !(n.goal?.t === "defect" || (n.fac && !n.leader && (n.drives?.loyalty ?? 1) < 0.38))) return false;
+  return true;
+}
+
+function castNPC(ctx, r, scope, taken) {
+  const p = P(ctx);
   // an arc's recurring character: the same person across every stage
   if (r.arcNpc) { const t = N(ctx, p.arcs[r.arcNpc]?.npc); return t && (r.status === "any" ? alive(t) : active(t)) && !taken.has(t.id) ? t : null; }
   if (r.goalTargetOf) { const src = N(ctx, scope[r.goalTargetOf]); const t = src?.goal?.target && N(ctx, src.goal.target); return t && active(t) && !taken.has(t.id) ? t : null; }
-  if (r.focus) pool = ctx.S.focus && N(ctx, ctx.S.focus) ? [N(ctx, ctx.S.focus)] : [];
-  else if (r.where === "here") pool = presentAt(ctx, p.loc, ctx.S.time.slot);
-  else if (r.where === "district") pool = npcs(ctx, (n) => alive(n) && (n.home.startsWith(`${h.dId}/`) || (whereIs(ctx, n) || "").startsWith(`${h.dId}/`)));
-  else pool = npcs(ctx, (n) => alive(n) && n.city === p.city);
-  const fac = r.fac ? [].concat(r.fac).map((f) => (f[0] === "$" ? scope[f.slice(1)] : f)) : null;
-  pool = pool.filter((n) => {
-    if (taken.has(n.id)) return false;
-    if (r.inParty ? !p.party.includes(n.id) : p.party.includes(n.id)) return false;
-    if (r.status !== "any" && !active(n)) return false;
-    if (fac && !fac.includes(n.fac)) return false;
-    if (r.notFac && [].concat(r.notFac).map((f) => (f[0] === "$" ? scope[f.slice(1)] : f)).includes(n.fac)) return false;
-    if (r.noFac && n.fac) return false;
-    if (r.kind && !r.kind.includes(n.kind)) return false;
-    if (r.notKind && r.notKind.includes(n.kind)) return false;
-    if (r.lineage && !r.lineage.includes(n.lineage)) return false;
-    if (r.rank && !((r.rank.gte ?? 0) <= n.rank && n.rank <= (r.rank.lte ?? 9))) return false;
-    if (r.leader !== undefined && !!n.leader !== r.leader) return false;
-    if (r.withYou && relOf(ctx, "you", n.id)?.t !== r.withYou) return false;
-    if (r.opinion && !((r.opinion.gte ?? -101) <= opinion(n) && opinion(n) <= (r.opinion.lte ?? 101))) return false;
-    if (r.goal && n.goal?.t !== r.goal) return false;
-    if (r.goalYou && !(n.goal?.t === "avenge" && n.goal.target === "you")) return false;
-    if (r.hostileToYou && !(n.fac && standing(ctx, n.fac) <= -25) && opinion(n) > -40) return false;
-    if (r.hostileTo) { const hf = r.hostileTo[0] === "$" ? scope[r.hostileTo.slice(1)] : r.hostileTo; if (!n.fac || !hostile(ctx, n.fac, hf)) return false; }
-    if (r.mortalFront && !(n.fac && ctx.data.FACTIONS[n.fac].crime)) return false;
-    if (r.relTo) { const e = relOf(ctx, n.id, scope[r.relTo.role]); if (!e || e.t !== r.relTo.t) return false; }
-    return true;
-  });
+  const pool = rolePool(ctx, r).filter((n) => fitsRole(ctx, r, n, scope, taken));
   if (!pool.length) return null;
   if (r.pick === "strongest") return pool.sort((a, b) => b.might - a.might)[0];
   return ctx.rng.pick(pool);

@@ -13,12 +13,13 @@ export function invalidateMods(ctx) { cache.delete(ctx); ctx.bus.emit("mods"); }
 
 /**
  * Aggregate modifiers from a list of sources. `build(ctx)` returns sources:
- * [{ mods:{stat:n}, hp, skills:{}, bonus:{dmg, crit, dodge, steal, heal, def, xp, cash, vs:{}, dmgT:{}, resist:{}}, flags:[], resist:{}, def }]
+ * [{ mods:{stat:n}, hp, skills:{}, bonus:{dmg, crit, dodge, steal, heal, def, xp, cash, vs:{}, dmgT:{}, resist:{}}, flags:[], resist:{}, def,
+ *    meter:{ pressureDaily (% on daily gain), powerMax, powerDaily, relief (% stronger) } }]
  */
 export function mods(ctx, build) {
   let m = cache.get(ctx);
   if (m) return m;
-  m = { stats: {}, skills: {}, hp: 0, dmg: 0, crit: 0, dodge: 0, steal: 0, heal: 0, def: 0, xp: 0, cash: 0, vs: {}, dmgT: {}, resist: {}, flags: {} };
+  m = { stats: {}, skills: {}, hp: 0, dmg: 0, crit: 0, dodge: 0, steal: 0, heal: 0, def: 0, xp: 0, cash: 0, vs: {}, dmgT: {}, resist: {}, flags: {}, meter: { pressureDaily: 0, powerMax: 0, powerDaily: 0, relief: 0 } };
   const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
   for (const src of build(ctx)) {
     if (!src) continue;
@@ -33,6 +34,7 @@ export function mods(ctx, build) {
     for (const k in b.vs || {}) add(m.vs, k, b.vs[k]);
     for (const k in b.dmgT || {}) add(m.dmgT, k, b.dmgT[k]);
     for (const k in b.resist || {}) add(m.resist, k, b.resist[k]);
+    for (const k in src.meter || {}) if (k in m.meter) m.meter[k] += src.meter[k];
   }
   cache.set(ctx, m);
   return m;

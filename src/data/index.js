@@ -6,7 +6,8 @@ import { CULTURES, CELESTIAL, INFERNAL, FAE_NAMES } from "./names.js";
 import { THREATS, PRESSURES } from "./threats.js";
 import { LEADERS } from "./leaders.js";
 import { STATS, STAT_KEYS, SKILLS, DMG, ELITES, COMPANION_MOVES } from "./combat.js";
-import { KITS, LEVEL_XP } from "./kits.js";
+import { KITS, LEVEL_XP, MAX_LEVEL } from "./kits.js";
+import { PATHS, ABILITIES } from "./origins/index.js";
 import { ITEMS, DROPS } from "./items.js";
 import { ENEMIES, LINEAGE_FOE, FACTION_FOE } from "./enemies.js";
 import { TRAITS, RARITY, BACKGROUNDS } from "./traits.js";
@@ -27,7 +28,7 @@ export const DATA = {
   THREATS, PRESSURES,
   LEADERS,
   STATS, STAT_KEYS, SKILLS, DMG, ELITES, COMPANION_MOVES,
-  KITS, LEVEL_XP, ITEMS, DROPS, ENEMIES, LINEAGE_FOE, FACTION_FOE,
+  KITS, LEVEL_XP, MAX_LEVEL, PATHS, ABILITIES, ITEMS, DROPS, ENEMIES, LINEAGE_FOE, FACTION_FOE,
   TRAITS, RARITY, BACKGROUNDS, STORYLETS,
   KIND_RANKS, FACTION_RANK_REQ, FACTION_RANK_BONUS, HUNTER_RANKS,
   CASE_SIGNS, CASE_DECOYS, CASE_PATRONS,

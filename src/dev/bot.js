@@ -5,6 +5,7 @@ import { act, available } from "../play/actions.js";
 import { autoTurn, closeCombat } from "../play/combat.js";
 import { chooseStory, closeStory } from "../play/storylets.js";
 import { P, kit, maxHP, spendPoint } from "../play/character.js";
+import { pathsOf, canBuy, buyNode } from "../play/paths.js";
 
 /** one decision; returns a short label of what it did */
 export function botStep(ctx) {
@@ -21,10 +22,20 @@ export function botStep(ctx) {
     return `story:${st.id}`;
   }
   if (p.points > 0) { spendPoint(ctx, kit(ctx).main); return "point"; }
+  // path points: favour going deep on one path (the lineage's, usually) over spreading thin
+  if (p.pathPoints > 0) {
+    const ok = pathsOf(ctx).filter((pa) => canBuy(ctx, pa.id) === true);
+    if (ok.length) {
+      const pa = ctx.rng.wpick(ok.map((x, i) => [x, 1 + (p.paths[x.id] || 0) * 1.5 + (i === pathsOf(ctx).length - 1 ? 1 : 0)]));
+      buyNode(ctx, pa.id); return "path";
+    }
+  }
   const av = available(ctx);
   const pick = (id) => av.filter((a) => a.id === id);
   let a = null;
   if (p.m.pressure > 65) a = ctx.rng.pick(pick("relief"));
+  // the Gloaming keeps anyone who stays past their time
+  if (!a && p.beyond?.deadline && ctx.S.time.day >= p.beyond.deadline - 1) a = pick("leave")[0];
   if (!a && p.hp < maxHP(ctx) * 0.4) a = pick("rest")[0] || av.find((x) => x.id === "go" && x.arg === p.home);
   if (!a && ctx.S.time.slot >= 4 && p.loc === p.home) a = pick("rest")[0];
   // a case worth working: head to where it happened
@@ -36,7 +47,7 @@ export function botStep(ctx) {
     const weights = {
       go: 3, listen: 2, patrol: 2, talk: 2, work: 1.5, train: 0.6, study: 0.6, joinop: 1.5, warnop: 0.4, sabotage: 0.4, relief: 0.5, wait: 0.3, joinfaction: 2, hunt: 0.05, travel: 0.05, rest: 0.3,
       investigate: 2.5, solve: 2, takebounty: 1, track: 0.6, crime: 1, apply: 0.8, class: 0.3, court: 0.3, child: 0.3, buy: 0.15, sell: 0.1, craft: 0.2,
-      buyhaven: 0.2, upgrade: 0.3, movein: 0.1, buycar: 0.4, carup: 0.2, enter: 0.15, explore: 2, zone: 0.6, special: 1.5, leave: 0.5, confront: 3,
+      buyhaven: 0.2, upgrade: 0.3, movein: 0.1, buycar: 0.4, carup: 0.2, enter: 0.15, explore: 2, zone: 0.6, special: 1.5, leave: 0.5, confront: 3, ability: 1.5,
     };
     a = ctx.rng.wpick(av.filter((x) => weights[x.id]).map((x) => [x, weights[x.id] / Math.max(1, pick(x.id).length ** 0.5)]));
   }

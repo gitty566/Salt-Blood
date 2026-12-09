@@ -25,6 +25,7 @@ export function blankState(seed) {
       threats: {},        // id -> threat record
       rumors: [],         // newest last
       chronicle: [],      // structured event log, newest last
+      marks: {},          // "type:place" -> { t, at, by, until }: wards, territory, haunts, shrines, traps
       stats: { deaths: 0, born: 0, opsDone: 0, opsWon: 0, wars: 0, peaces: 0, breaches: 0, sanctions: 0 },
     },
     player: null,         // filled by character creation (M3)

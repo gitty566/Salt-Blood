@@ -9,6 +9,7 @@ import { actBtn, knows, section, pageHead, segs, shead } from "./common.js";
 import { topController, ctlTotal } from "../../sim/util.js";
 import { level as veilLevel } from "../../sim/veil.js";
 import { presentAt } from "../../sim/npcs.js";
+import { marksIn, MARK_TYPES } from "../../sim/marks.js";
 import { travelCost } from "../../play/economy.js";
 
 const MODES = [["control", "Who holds it", "flag-objective"], ["strain", "Veil Strain", "eyeball"], ["danger", "Danger", "death-skull"], ["pros", "Wealth", "cash"]];
@@ -83,8 +84,11 @@ function districtPanel(ctx, id) {
   }).join("");
   const ops = (p.knownOps || []).map((o) => ctx.S.world.ops[o]).filter((o) => o && o.d === id);
   const stat = (l, v, x = "") => `<div><dt>${l}</dt><dd>${v}${x}</dd></div>`;
+  const today = ctx.S.time.day;
+  const marks = marksIn(ctx, id).map((m) => { const T = MARK_TYPES[m.t]; return T ? `<span class="chip good" title="${esc(T.d)}">${I(T.icon)} ${esc(T.n)} <small class="dim">${m.until - today}d</small></span>` : ""; }).join(" ");
   return `<div class="dpanel frame"><div class="eyebrow">${youHere ? "You are here" : "District"}</div><h2>${esc(d.n)}</h2>
     <dl class="stat3">${stat("Veil", Math.round(d.strain), vl ? ` <small class="warn">${esc(vl.n)}</small>` : "")}${stat("Danger", Math.round(d.danger))}${stat("Wealth", Math.round(d.pros))}</dl>
+    ${marks ? `<div class="row">${marks}</div>` : ""}
     ${shead("Who holds it", { tag: "h4" })}
     <ul class="ctl">${ctl.map(([f, v]) => `<li><span class="cn"><i class="dot" style="background:${facCol(f)}"></i>${esc(ctx.data.FACTIONS[f].short || ctx.data.FACTIONS[f].n)}</span>${bar((v / Math.max(100, total)) * 100, facCol(f), `${Math.round(v)}%`)}<span class="pct">${Math.round(v)}%</span></li>`).join("") || `<li class="dim">No one holds it.</li>`}</ul>
     ${ops.length ? `<p class="warn small">${I("crossed-swords")} You've heard ${ops.map((o) => esc(ctx.data.FACTIONS[o.fac].short || ctx.data.FACTIONS[o.fac].n)).join(" and ")} ${ops.length > 1 ? "have" : "has"} something planned here.</p>` : ""}

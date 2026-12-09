@@ -10,6 +10,7 @@ import { isNight } from "../core/clock.js";
 import { N, F, D, today, alive, active, facName, record } from "../sim/util.js";
 import { killNPC, woundNPC, presentAt } from "../sim/npcs.js";
 import { raiseStrain } from "../sim/veil.js";
+import { markAt, clearMark } from "../sim/marks.js";
 import {
   P, kit, stat, maxHP, pmods, powersOf, weakMult, weapon, meter, heal, hurt, money, gainXP, give, take,
   deed, remember, journal, here, hasFlag, standing, moonState, skill,
@@ -77,10 +78,15 @@ export function startCombat(ctx, spec) {
   foes.forEach((f, i) => { f.uid = i; });
   const allies = p.party.map((id) => N(ctx, id)).filter((n) => active(n)).map((n) => ({ id: n.id, n: n.name, kind: n.kind, might: n.might, hp: Math.round(30 + n.might * 20), hpMax: Math.round(30 + n.might * 20) }));
   const deadly = spec.deadly ?? foes.some((f) => !f.npc || f.boss || (f.fac && standing(ctx, f.fac) <= -60));
+  // an edge you prepared (an ability, or a trap laid at this place) is spent on this fight
+  let edge = spec.edge || 0;
+  if (p.edge && p.edge.until >= today(ctx)) { edge += p.edge.v; p.edge = null; }
+  const trap = markAt(ctx, "trap", p.loc);
+  if (trap) { edge += 25; clearMark(ctx, "trap", p.loc); }
   ctx.S.combat = {
     foes, allies, tgt: 0, turn: 1, log: [], pfx: {}, ward: null, summon: null, hitsBuff: 0, kills: 0, driven: 0, loud: 0,
     joined: 0, over: false, result: null, summary: "", lastIn: null,
-    spec: { why: spec.why || "", lethal: spec.lethal ?? true, deadly, noFlee: !!spec.noFlee, onWin: spec.onWin || [], onLose: spec.onLose || [], onFlee: spec.onFlee || [], scope: spec.scope || {}, storylet: spec.storylet || null, op: spec.op || null, edge: spec.edge || 0, tag: spec.tag || null },
+    spec: { why: spec.why || "", lethal: spec.lethal ?? true, deadly, noFlee: !!spec.noFlee, onWin: spec.onWin || [], onLose: spec.onLose || [], onFlee: spec.onFlee || [], scope: spec.scope || {}, storylet: spec.storylet || null, op: spec.op || null, edge, tag: spec.tag || null },
     d: here(ctx).dId, place: here(ctx).pId,
   };
   p.stats.fights++;
@@ -197,7 +203,7 @@ export function combatAct(ctx, kind, arg) {
     meter(ctx, "power", -(a.cost || 0));
     if (a.pressure) meter(ctx, "pressure", a.pressure);
     if (a.moral) meter(ctx, "moral", a.moral);
-    c.loud += a.loud || 0;
+    c.loud += hasFlag(ctx, "quietpower") || (p.flags.quiet || 0) >= today(ctx) ? 0 : a.loud || 0;
     p.mast[a.id] = (p.mast[a.id] || 0) + 1;
     usePower(ctx, a, f);
   } else if (kind === "item") {

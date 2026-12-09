@@ -13,11 +13,12 @@ import { zoneOf } from "../../play/beyond.js";
 import { title as jobTitle } from "../../play/life.js";
 import { facChip, npcPortrait } from "../art.js";
 import { actBtn, attChip, relWord, knows, section, dayN, shead } from "./common.js";
+import { knownAbilities, targetsOf, abilityInfo, BOND_TYPES } from "../../play/abilities.js";
 
 // which group each action goes in, and its icon
 const GROUP = {
   rest: ["time", "bed"], wait: ["time", "hourglass"], listen: ["time", "talk"], patrol: ["time", "footprint"],
-  relief: ["need", "heart-drop"], train: ["self", "weight-lifting-up"], study: ["self", "open-book"],
+  ability: ["origin", "sparkles"], relief: ["need", "heart-drop"], train: ["self", "weight-lifting-up"], study: ["self", "open-book"],
   work: ["work", "briefcase"], apply: ["work", "id-card"], class: ["work", "graduate-cap"], crime: ["street", "money-stack"],
   investigate: ["leads", "magnifying-glass"], solve: ["leads", "crosshair"], takebounty: ["leads", "wanted-reward"], track: ["leads", "sniffing-dog"],
   joinop: ["ops", "linked-rings"], warnop: ["ops", "envelope"], sabotage: ["ops", "smoke-bomb"], confront: ["leads", "bloody-sword"],
@@ -28,35 +29,44 @@ const GROUP = {
   explore: ["beyond", "compass"], zone: ["beyond", "cave-entrance"], special: ["beyond", "star-altar"], leave: ["beyond", "sunrise"],
 };
 const GROUPS = [
-  ["need", "What you need"], ["time", "Time"], ["leads", "Leads"], ["ops", "Things in motion"], ["work", "Work"], ["street", "The street"],
+  ["origin", "Only you can do this"], ["need", "What you need"], ["time", "Time"], ["leads", "Leads"], ["ops", "Things in motion"], ["work", "Work"], ["street", "The street"],
   ["shop", "Buy and sell"], ["craft", "Make something"], ["self", "Get better"], ["home", "Home and wheels"], ["powers", "Join a power"], ["life", "Life"], ["beyond", "The Beyond"],
 ];
-const OPEN = new Set(["need", "time", "leads", "ops", "beyond"]); // groups shown expanded
+const OPEN = new Set(["origin", "need", "time", "leads", "ops", "beyond"]); // groups shown expanded
 
 function personCard(ctx, n) {
   const k = knows(ctx, n), rw = relWord(ctx, n.id);
   const kind = k ? ctx.data.lineageInfo(n.lineage) : null;
   const acts = [actBtn(ctx, "talk", n.id, "Talk", { cls: "sm", icon: "talk", why: false, show: true }),
     actBtn(ctx, "court", n.id, "Ask out", { cls: "sm ghost", icon: "hearts", show: false }),
+    // abilities sit as small icon buttons so a card stays one row; the name and cost are on hover
+    ...knownAbilities(ctx).filter((a) => a.target === "npc").map((a) => { const c = abilityInfo(ctx, a).cost; return actBtn(ctx, "ability", `${a.id}|${n.id}`, "", { cls: "sm ghost sq abl", icon: a.icon, show: false, title: `${a.n}${c ? ` (${c})` : ""}` }); }),
     actBtn(ctx, "hunt", n.id, "Attack", { cls: "sm ghost danger", icon: "crossed-swords", show: false })].join("");
+  const bond = ctx.S.player.bonds?.[n.id], made = n.sire === "you";
   return `<li class="pcard">${npcPortrait(n)}<div class="pinfo">
-    <div class="pname"><b>${esc(n.name)}</b>${k ? attChip(n) : ""}${rw ? `<span class="chip">${esc(rw)}</span>` : ""}</div>
-    <div class="psubl">${k ? `${esc(kind.n)} ${esc(kind.kindN.toLowerCase())}` : "A stranger"}${n.age ? `, ${n.age}` : ""}${k && n.fac ? " · " + facChip(ctx, n.fac) : ""}</div>
+    <div class="pname"><b>${esc(n.name)}</b>${k ? attChip(n) : ""}${rw ? `<span class="chip">${esc(rw)}</span>` : ""}${bond ? `<span class="chip good">${esc(BOND_TYPES[bond.t]?.n || bond.t)}</span>` : ""}${made ? `<span class="chip good">Yours</span>` : ""}</div>
+    <div class="psubl">${k ? `${esc(kind.n)} ${esc(kind.kindN.replace(/^The /, "").toLowerCase())}` : "A stranger"}${n.age ? `, ${n.age}` : ""}${k && n.fac ? " · " + facChip(ctx, n.fac) : ""}</div>
     <div class="nverbs">${acts}</div></div></li>`;
 }
 
 function grouped(ctx) {
-  const all = available(ctx).filter((a) => !["go", "travel", "talk", "hunt", "court", "use", "equip"].includes(a.id));
+  const all = available(ctx).filter((a) => !["go", "travel", "talk", "hunt", "court", "use", "equip"].includes(a.id) && !(a.id === "ability" && String(a.arg).includes("|")));
   const by = {};
   for (const a of all) { const g = GROUP[a.id]?.[0] || "self"; (by[g] ||= []).push(a); }
   // the essentials always show, with the reason when they're not possible
   const ess = { time: ["rest", "listen", "patrol"], work: ["work"] };
   for (const [g, ids] of Object.entries(ess)) for (const id of ids) if (!(by[g] || []).some((a) => a.id === id)) (by[g] ||= []).unshift({ id, label: ACTIONS[id].n, off: true });
+  // your origin's abilities always show; the ones aimed at a person live on their card
+  if (!ctx.S.player.beyond) for (const a of knownAbilities(ctx)) {
+    if (a.target === "npc" && targetsOf(ctx, a).length) continue;
+    if (!(by.origin || []).some((x) => x.arg === a.id)) (by.origin ||= []).push({ id: "ability", arg: a.id, label: a.n, off: true });
+  }
   return by;
 }
 function label(ctx, a) {
   if (a.id === "buy") return `${esc(ctx.data.ITEMS[a.arg].n)} <small>$${priceOf(ctx, a.arg)}</small>`;
   if (a.id === "sell") return `${esc(ctx.data.ITEMS[a.arg].n)} <small>+$${sellPrice(ctx, a.arg)}</small>`;
+  if (a.id === "ability") { const A = ctx.data.ABILITIES[String(a.arg).split("|")[0]], c = abilityInfo(ctx, A).cost; return `${esc(A.n)}${c ? ` <small>${esc(c)}</small>` : ""}`; }
   if (a.id === "work" && ctx.S.player.job) return `Work a shift <small>${esc(jobTitle(ctx))}</small>`;
   return esc(a.label).replace(/^(Bounty|Apply|Craft|Haven|Car): /, "");
 }
@@ -65,7 +75,7 @@ function actionGroups(ctx) {
   const by = grouped(ctx);
   return GROUPS.filter(([g]) => by[g]?.length).map(([g, t]) => {
     const list = by[g];
-    const body = `<div class="agrid">${list.map((a) => actBtn(ctx, a.id, a.arg, label(ctx, a), { icon: GROUP[a.id]?.[1], why: true })).join("")}${g === "time" ? passBtns(ctx) : ""}</div>`;
+    const body = `<div class="agrid">${list.map((a) => actBtn(ctx, a.id, a.arg, label(ctx, a), { icon: a.id === "ability" ? ctx.data.ABILITIES[String(a.arg).split("|")[0]].icon : GROUP[a.id]?.[1], why: true })).join("")}${g === "time" ? passBtns(ctx) : ""}</div>`;
     const big = list.length > 6 && !OPEN.has(g);
     return `<details class="blk agroup" ${OPEN.has(g) || !big ? "open" : ""} data-g="${g}"><summary>${shead(t, { n: list.length })}</summary>${body}</details>`;
   }).join("");

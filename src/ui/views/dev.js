@@ -3,6 +3,8 @@
 // inspector and state tools (snapshots, rewind, console). Opened with ` or the
 // Dev button once Developer mode is on in Settings (or the page has ?dev).
 
+import { pathsOf } from "../../play/paths.js";
+import { invalidateMods } from "../../core/mods.js";
 import { U, R, P } from "../state.js";
 import { esc, btn, toast, att } from "../dom.js";
 import { facCol } from "../art.js";
@@ -51,6 +53,8 @@ function cheats(ctx, d) {
   const b = (h, arg, l) => btn(h, arg, l, { cls: "sm" });
   return `${shead("You")}
     <div class="devrow">${b("devCheat", "money", "+$1,000")}${b("devCheat", "xp", "+200 XP")}${b("devCheat", "heal", "Full health")}${b("devCheat", "calm", "Pressure 0")}${b("devCheat", "power", "Full power")}${b("devCheat", "moral", "Conscience +20")}${b("devCheat", "points", "+3 points")}</div>
+    ${shead("Origins")}
+    <div class="devrow">${b("devCheat", "pathpts", "+5 path points")}${b("devCheat", "allnodes", "Unlock every node")}${b("devCheat", "cooldowns", "Reset ability cooldowns")}${b("devCheat", "lvl20", "Level 20")}</div>
     ${shead("Go anywhere")}
     <select class="devsel" data-c="devGo" data-k="devgo" aria-label="Teleport">${places.join("")}</select>
     ${shead("Time (the world runs; you don't act)")}
@@ -200,6 +204,10 @@ export function devHandlers({ enterGame, after }) {
       else if (k === "power") meter(c, "power", maxPower(c));
       else if (k === "moral") meter(c, "moral", 20);
       else if (k === "points") p.points += 3;
+      else if (k === "pathpts") p.pathPoints += 5;
+      else if (k === "allnodes") { for (const pa of pathsOf(c)) p.paths[pa.id] = pa.nodes.length; invalidateMods(c); }
+      else if (k === "cooldowns") p.abil = {};
+      else if (k === "lvl20") { p.lvl = DATA.MAX_LEVEL; p.xp = 0; }
       else if (k === "join") { if (!d().fac) return toast("Pick a faction first."); joinFaction(c, d().fac); }
       else if (k === "meet") { for (const n of Object.values(c.S.world.npcs)) if (active(n) && n.city === p.city) remember(c, n, 0, null); }
       else if (k === "endfight") { const cb = c.S.combat; if (!cb || cb.over) return toast("No fight."); for (const f of cb.foes) { f.hp = 0; if (f.only) f.lastType = f.only[0]; } combatAct(c, "wait"); }

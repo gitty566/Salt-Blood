@@ -8,6 +8,7 @@ import { edgesOf, relOf } from "../../sim/relations.js";
 import { whereIs } from "../../sim/npcs.js";
 import { alive } from "../../sim/util.js";
 import { facChip, npcPortrait, facCol } from "../art.js";
+import { knownAbilities, targetsOf, BOND_TYPES } from "../../play/abilities.js";
 import { actBtn, attChip, relWord, knows, REL_WORD, dayN, pageHead, segs, shead } from "./common.js";
 
 const GOAL = {
@@ -85,15 +86,19 @@ function detail(ctx, n) {
   const ties = edgesOf(ctx, n.id).filter((t) => t.other !== "you").map((t) => ({ t, o: ctx.S.world.npcs[t.other] })).filter((x) => x.o);
   const status = n.status === "dead" ? "Dead" : n.status === "wounded" ? "Wounded" : n.status === "jailed" ? "In jail" : n.status === "gone" ? "Left town" : null;
   const findBtn = where && where.split("/")[0].startsWith(p.city + ".") && !where.endsWith("/*") && where !== p.loc && (close || o >= 10) ? actBtn(ctx, "go", where, `Go find ${esc(n.name.split(" ")[0])}`, { cls: "sm", icon: "footprint", why: false, show: false }) : "";
+  const bond = p.bonds?.[n.id];
+  // abilities you could use on them right now (only if they're in front of you, or findable)
+  const abil = alive(n) ? knownAbilities(ctx).filter((a) => a.target === "npc" && targetsOf(ctx, a).some((x) => x.id === n.id)).map((a) => actBtn(ctx, "ability", `${a.id}|${n.id}`, esc(a.n), { cls: "sm", icon: a.icon, why: false, show: false })).join("") : "";
   return `<div class="frame pdetail">
     <div class="pdh">${npcPortrait(n, { crop: false })}<div class="pdhtext">
       <h2>${esc(n.name)}</h2>
-      <div class="dim">${esc(info.n)} ${esc(info.kindN.toLowerCase())}, ${n.age}${status ? ` · <b class="warn">${status}</b>` : ""}</div>
+      <div class="dim">${esc(info.n)} ${esc(info.kindN.replace(/^The /, "").toLowerCase())}, ${n.age}${status ? ` · <b class="warn">${status}</b>` : ""}</div>
       <div>${n.fac ? `${facChip(ctx, n.fac, { short: false })}${rank ? ` <span class="dim small">${esc(rank)}${n.leader ? ", leads them here" : ""}</span>` : ""}` : `<span class="dim">Unaligned</span>`}</div>
-      <div class="row">${attChip(n)} <span class="small dim">${o > 0 ? "+" : ""}${Math.round(o)}</span>${e ? ` <span class="chip" style="--fc:${REL_COL[e.t] || "#888"}">${esc(REL_WORD[e.t] || e.t)}</span>` : ""}</div>
+      <div class="row">${attChip(n)} <span class="small dim">${o > 0 ? "+" : ""}${Math.round(o)}</span>${e ? ` <span class="chip" style="--fc:${REL_COL[e.t] || "#888"}">${esc(REL_WORD[e.t] || e.t)}</span>` : ""}${bond ? ` <span class="chip good" title="${esc(BOND_TYPES[bond.t]?.d || "")}">${I(BOND_TYPES[bond.t]?.icon || "linked-rings")} ${esc(BOND_TYPES[bond.t]?.n || bond.t)}</span>` : ""}${n.sire === "you" ? ` <span class="chip good">${I("family-tree")} You made them</span>` : ""}</div>
     </div></div>
     ${n.note && close ? `<p class="trtxt">${esc(n.note)}</p>` : ""}
     ${alive(n) ? `<p>${close && n.goal ? `${I("target-arrows")} ${esc(n.name.split(" ")[0])} ${esc(n.goal.target === "you" ? "wants you to pay" : GOAL[n.goal.t] || n.goal.t)}.` : n.goal?.target === "you" ? `${I("bloody-sword")} <b class="danger">They want you dead.</b>` : `<span class="dim">You don't know them well enough to know what they want.</span>`}</p>` : ""}
+    ${abil ? `<div class="nverbs">${abil}</div>` : ""}
     ${where && (close || o >= 10) ? `<p class="small">${I("footprint")} Right now: ${esc(placeName(ctx, where))} ${findBtn}</p>` : ""}
     ${m?.notes?.length ? `${shead("What they remember about you", { tag: "h4" })}<ul class="mem">${m.notes.slice().reverse().map((x) => `<li><span class="dim small">${dayN(ctx, x.day)}</span> ${esc(x.t)}</li>`).join("")}</ul>` : ""}
     ${ties.length ? `${shead("Their people", { tag: "h4" })}${theirPeople(ctx, ties)}` : ""}

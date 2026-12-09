@@ -147,7 +147,8 @@ export function haveChild(ctx) {
   const p = P(ctx), n = partner(ctx);
   const lin = childLineage(ctx, n);
   const sex = ctx.rng.chance(0.5) ? "f" : "m";
-  const c = createNPC(ctx, { city: p.city, lineage: lin, district: p.home.split("/")[0], age: 0, trueAge: 0, sex, note: "your child" });
+  const homeD = p.home.split("/")[0]; // the child lives at your home, which may be in another city
+  const c = createNPC(ctx, { city: homeD.split(".")[0], lineage: lin, district: homeD, age: 0, trueAge: 0, sex, note: "your child" });
   c.life = c.life ?? null;
   relate(ctx, "you", c.id, "kin", 90);
   relate(ctx, n.id, c.id, "kin", 90);

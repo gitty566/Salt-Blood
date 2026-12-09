@@ -2,6 +2,7 @@
 // with a record of which faction caused it, so the Ash Tribunal knows whom to blame.
 
 import { clamp } from "../core/state.js";
+import { markAt } from "./marks.js";
 import { D, F, record, today, facName, dName, membersOf, addTension, npcs, alive } from "./util.js";
 
 export const THRESHOLDS = [
@@ -15,6 +16,7 @@ export const level = (strain) => THRESHOLDS.filter((t) => strain >= t.at).pop() 
 export function raiseStrain(ctx, dId, amount, fac = null) {
   const d = D(ctx, dId);
   if (!d || !(amount > 0)) return;
+  if (markAt(ctx, "ward", dId)) amount *= 0.6; // a warded district hides what happens in it
   d.strain = clamp(d.strain + amount, 0, 110);
   if (fac) d.strainBy[fac] = (d.strainBy[fac] || 0) + amount;
 }

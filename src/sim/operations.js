@@ -15,8 +15,16 @@ import { raiseStrain, lowerStrain, culprit } from "./veil.js";
 import { setStance } from "./factions.js";
 import { huntThreat, activeThreatsIn } from "./threats.js";
 import { relate } from "./relations.js";
+import { markAt } from "./marks.js";
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
+/** ground someone has marked fights back: wards and claimed territory weaken hostile moves */
+function groundFactor(ctx, op) {
+  const m = markAt(ctx, "ward", op.d) || markAt(ctx, "territory", op.d);
+  if (!m || (m.fac && (m.fac === op.fac || friendly(ctx, m.fac, op.fac)))) return 1;
+  return 0.75;
+}
+
 function strengthOf(ctx, crew, fac, target = null) {
   let s = sum(crew.map((id) => N(ctx, id)?.might || 0)) * (1 + (F(ctx, fac).res.muscle || 0) / 150);
   // hunters, scholars and wardens fight with knowledge: salt, silver, the right wood, the right words
@@ -425,7 +433,7 @@ export function opsDay(ctx) {
     // ongoing ops are noticeable
     if (T.loud) raiseStrain(ctx, op.d, T.loud * 0.25 * rng.range(0.5, 1.5), op.fac);
     if (day < op.end) continue;
-    const atk = strengthOf(ctx, op.crew, op.fac, op.target) * rng.range(0.75, 1.25) * (op.boost || 1);
+    const atk = strengthOf(ctx, op.crew, op.fac, op.target) * rng.range(0.75, 1.25) * (op.boost || 1) * groundFactor(ctx, op);
     let ok = false;
     try { ok = T.resolve(ctx, op, atk); } finally { endOp(ctx, op, ok); }
   }

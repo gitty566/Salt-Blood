@@ -14,6 +14,7 @@ import { invalidateMods as invalidate } from "../core/mods.js";
 import { relieve, erupt } from "./meters.js";
 import { startCombat } from "./combat.js";
 import { maybeStorylet } from "./storylets.js";
+import { knownAbilities, targetsOf, abilityAvail, useAbility } from "./abilities.js";
 import { maybeOpenCase, investigateAvail, investigate, solveAvail, solve, openCases, caseGuesses } from "./cases.js";
 import { board, takeAvail, takeBounty, trackAvail, track } from "./bounties.js";
 import { crimeAvail, crimeJob } from "./crime.js";
@@ -251,6 +252,13 @@ export const ACTIONS = {
   zone: { n: "Go deeper", slots: 1, beyond: true, avail: moveAvail, run: moveZone },
   special: { n: "Do what's done here", slots: 2, beyond: true, avail: specialAvail, run: special },
   leave: { n: "Return to the waking world", slots: 1, beyond: true, avail: (ctx) => !!P(ctx).beyond || "You're already here.", run: leave },
+  // ---- origins ----
+  ability: {
+    n: "Use an ability", trigger: "ambient", chance: 0.1,
+    slots: (ctx, arg) => ctx.data.ABILITIES[String(arg).split("|")[0]]?.slots ?? 1,
+    avail: (ctx, arg) => { const [id, t] = String(arg).split("|"); return abilityAvail(ctx, id, t || undefined); },
+    run: (ctx, arg) => { const [id, t] = String(arg).split("|"); return useAbility(ctx, id, t || undefined); },
+  },
   // ---- threats ----
   confront: { n: "Confront it", slots: 1, avail: confrontAvail, run: confront },
   equip: { n: "Equip", slots: 0, avail: (ctx, id) => (has(ctx, id) && ctx.data.ITEMS[id]?.slot) || "You can't equip that.", run: (ctx, id) => { equip(ctx, id); return { text: `You equip the ${ctx.data.ITEMS[id].n.toLowerCase()}.` }; } },
@@ -324,6 +332,10 @@ export function available(ctx) {
   for (const k of ["str", "spd", "end"]) add("train", k, `Train ${ctx.data.STATS[k].n}`);
   for (const k of Object.keys(ctx.data.SKILLS)) add("study", k, `Study ${ctx.data.SKILLS[k].n}`);
   for (const r of kit(ctx).relief) add("relief", r.id, r.n);
+  for (const a of knownAbilities(ctx)) {
+    if (a.target === "npc") for (const n of targetsOf(ctx, a).slice(0, 4)) add("ability", `${a.id}|${n.id}`, `${a.n}: ${n.name}`);
+    else add("ability", a.id, a.n);
+  }
   for (const n of near(ctx, p.loc)) { add("talk", n.id, `Talk to ${n.name}`); add("hunt", n.id, `Attack ${n.name}`); }
   for (const id of p.knownOps || []) { add("joinop", id, `Join ${facName(ctx, ctx.S.world.ops[id]?.fac)}`); add("warnop", id, "Warn their target"); add("sabotage", id, "Sabotage it"); }
   for (const f of ctx.data.FACTION_IDS) add("joinfaction", f, `Join ${facName(ctx, f)}`);

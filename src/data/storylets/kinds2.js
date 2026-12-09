@@ -69,6 +69,7 @@ export const KIND_STORIES_2 = {
     text: "{v} rolls up a sleeve before you've said anything. \"I know what you need. I'd rather it was me than some stranger.\"",
     choices: [
       { t: "Accept, gently.", ok: { text: "You take less than you want and more than you should. {v} sleeps on your couch afterwards, and you watch over {v.them} until dawn.", fx: [{ fx: "meter", k: "pressure", v: -35 }, { fx: "meter", k: "power", v: 25 }, { fx: "opinion", n: "$v", v: 10, note: "Fed them gently" }, { fx: "bond", n: "$v", t: "lover", v: 45 }] } },
+      { t: "Give them your blood in return.", req: [{ q: "path", id: "v_courtier", gte: 3 }], ok: { text: "You feed each other. When it's done, {v} looks at you the way people look at a sunrise. {v.they} belong to you now.", fx: [{ fx: "meter", k: "pressure", v: -35 }, { fx: "meter", k: "power", v: 15 }, { fx: "bind", n: "$v", t: "thrall" }, { fx: "opinion", n: "$v", v: 20, note: "Bound by blood" }, { fx: "meter", k: "moral", v: -3 }] } },
       { t: "Refuse. Not {v.them}.", ok: { text: "{v} looks hurt, then relieved, then hurt again.", fx: [{ fx: "meter", k: "moral", v: 4 }, { fx: "meter", k: "pressure", v: 6 }, { fx: "opinion", n: "$v", v: 4 }] } },
     ],
   },

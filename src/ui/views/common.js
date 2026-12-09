@@ -15,14 +15,14 @@ export function slotsOf(ctx, id, arg) {
 export const pips = (s) => `<span class="slotm" title="Takes ${s > 5 ? `${Math.round(s / 5)} days` : `${s} of the day's 5 parts`}" aria-label="takes ${s} part${s > 1 ? "s" : ""} of the day">${s > 5 ? `<b>${Math.round(s / 5)}d</b>` : "<i></i>".repeat(s)}</span>`;
 
 /** a button for an engine action; disabled with the reason when it isn't available */
-export function actBtn(ctx, id, arg, label, { cls = "", icon = "", why = true, show = true } = {}) {
+export function actBtn(ctx, id, arg, label, { cls = "", icon = "", why = true, show = true, title = "" } = {}) {
   const A = ACTIONS[id]; if (!A) return "";
   let av; try { av = A.avail(ctx, arg); } catch (e) { av = e.message; }
   if (av !== true && !show) return "";
   const s = av === true ? slotsOf(ctx, id, arg) : 0;
   const reason = av === true ? "" : typeof av === "string" ? av : "Not now.";
   const key = `act:${id}|${arg ?? ""}`;
-  return `<button type="button" class="btn ${cls}" data-h="act" data-arg="${att(arg == null ? id : `${id}|${arg}`)}" data-k="${att(key)}" ${av === true ? "" : "disabled"} title="${att(reason || A.n)}">${icon ? I(icon) : ""}<span class="bl">${label}${!why || !reason ? "" : `<small class="why">${esc(reason)}</small>`}</span>${s ? pips(s) : ""}</button>`;
+  return `<button type="button" class="btn ${cls}" data-h="act" data-arg="${att(arg == null ? id : `${id}|${arg}`)}" data-k="${att(key)}" ${av === true ? "" : "disabled"} title="${att(reason || title || A.n)}"${label ? "" : ` aria-label="${att(title || A.n)}"`}>${icon ? I(icon) : ""}${label ? `<span class="bl">${label}${!why || !reason ? "" : `<small class="why">${esc(reason)}</small>`}</span>` : ""}${s && label ? pips(s) : ""}</button>`;
 }
 export const can = (ctx, id, arg) => { try { return ACTIONS[id]?.avail(ctx, arg) === true; } catch { return false; } };
 
@@ -39,7 +39,7 @@ export function relWord(ctx, id) {
   return e ? REL_WORD[e.t] || e.t : null;
 }
 /** does the player know this person at all */
-export const knows = (ctx, n) => !!(n.mem?.player || relOf(ctx, "you", n.id));
+export const knows = (ctx, n) => !!(n.mem?.player || relOf(ctx, "you", n.id) || ctx.S.player.known?.[n.id]?.kind);
 
 /** every view opens the same way: a small label, the title, and its controls on the right */
 export const pageHead = (title, { eyebrow = "", sub = "", tools = "" } = {}) =>

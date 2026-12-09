@@ -3,6 +3,8 @@
 import { createWorld, resumeWorld, advanceTime } from "../sim/world.js";
 import { deserialize } from "../core/save.js";
 import { registerPlayFx } from "./effects.js";
+import { registerAbilityFx } from "./abilities.js";
+import { registerBonds } from "./bonds.js";
 import { createCharacter } from "./character.js";
 import { playerDay } from "./meters.js";
 import { onOpEnd } from "./actions.js";
@@ -17,9 +19,10 @@ import { registerHunt } from "./hunt.js";
 
 export function registerPlay(ctx) {
   registerPlayFx();
+  registerAbilityFx();
   ctx.bus.on("day", () => playerDay(ctx), 70);
   ctx.bus.on("opEnd", (op, ok, aborted) => onOpEnd(ctx, op, ok, aborted), 50);
-  for (const reg of [registerRanks, registerCases, registerBounties, registerCrime, registerLife, registerEconomy, registerBeyond, registerHunt]) reg(ctx);
+  for (const reg of [registerRanks, registerCases, registerBounties, registerCrime, registerLife, registerEconomy, registerBeyond, registerHunt, registerBonds]) reg(ctx);
   ctx.bus.emit("load");
   return ctx;
 }
@@ -36,5 +39,9 @@ export function newGame(seed, charOpts, { warmup = 14 } = {}) {
 
 export function loadGame(json) {
   const S = typeof json === "string" ? deserialize(json) : json;
+  // fields added after a save was made (origins expansion)
+  S.world.marks ||= {};
+  const p = S.player;
+  if (p) { p.paths ||= {}; p.pathPoints ??= Math.max(0, p.lvl - 1); p.abil ||= {}; p.bonds ||= {}; }
   return registerPlay(resumeWorld(S));
 }

@@ -110,6 +110,20 @@ export const COND = {
   arcGone: (ctx, c) => { const a = P(ctx).arcs[c.id]; return !!a && !a.done && !!a.npc && !active(N(ctx, a.npc)); },
   // arc stage: { q: "arc", id, stage } (stage omitted: the arc hasn't started); { q: "arc", id, done: true }
   arc: (ctx, c) => { const a = P(ctx).arcs[c.id]; if (c.done) return !!a?.done; if (c.stage === undefined) return !a; return !!a && !a.done && a.stage === c.stage && today(ctx) - (a.at ?? a.since) >= (c.wait ?? 0); },
+  // origins: { q: "path", id, gte } nodes bought on a path
+  path: (ctx, c) => (P(ctx).paths?.[c.id] || 0) >= (c.gte ?? 1),
+  // { q: "bond", t?, n? ("$role") } you hold a bond (of a type, or over someone); { count: {gte} }
+  bond: (ctx, c, scope) => {
+    const bs = Object.entries(P(ctx).bonds || {}).filter(([id, b]) => (!c.t || b.t === c.t) && (!c.n || id === val(c.n, scope)));
+    return c.count ? cmp(bs.length, c.count) : bs.length > 0;
+  },
+  // { q: "mark", t, at: "district"|"place", none?: true } a mark of yours is (or isn't) here
+  mark: (ctx, c) => {
+    const at = c.at === "place" ? P(ctx).loc : here(ctx).dId;
+    const m = ctx.S.world.marks?.[`${c.t}:${at}`];
+    const on = !!m && m.until >= today(ctx);
+    return c.none ? !on : on;
+  },
 };
 export function testAll(ctx, conds = [], scope = {}) {
   for (const c of conds) {

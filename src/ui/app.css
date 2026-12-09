@@ -504,3 +504,32 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .devout { margin: 0; max-height: 260px; overflow: auto; padding: var(--s2); background: var(--bg); border: 1px solid var(--line); border-radius: var(--rad); font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
 .devb > .devsel, .devb > .devin { flex: none; }
 .devb > * { flex-shrink: 0; }
+
+/* ---- paths (Self → Paths) ---- */
+.pathcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s4); align-items: start; }
+@container view (max-width: 820px) { .pathcols { grid-template-columns: 1fr; } }
+.pcol { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4); }
+.pch { display: flex; align-items: flex-start; gap: var(--s3); margin: 0; font-weight: 400; }
+.pch > .ic { width: 28px; height: 28px; color: var(--acc); flex: none; }
+.pch > span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.pch b { font-size: var(--t-lg); font-weight: 600; } .pch small { font-size: var(--t-sm); color: var(--dim); line-height: 1.35; }
+.pcount { font-family: var(--fd); font-size: var(--t-md); color: var(--dim); font-variant-numeric: tabular-nums; }
+.pnodes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.pnode { position: relative; border: 1px solid var(--line); border-radius: var(--rad); padding: var(--s3); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.pnode + .pnode::before { content: ""; position: absolute; left: 21px; top: calc(-1 * var(--s2) - 1px); height: var(--s2); border-left: 2px solid var(--line); }
+.pnode.got { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); }
+.pnode.got + .pnode::before { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); }
+.pnode.next { border-color: var(--acc); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent); }
+.pnode.later { opacity: .6; }
+.pnh { display: flex; align-items: center; gap: var(--s2); }
+.pnh b { font-size: var(--t-md); font-weight: 600; }
+.pnum { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; font-size: var(--t-cap); background: var(--bg3); color: var(--dim); font-variant-numeric: tabular-nums; }
+.pnode.got .pnum { background: var(--good); color: var(--bg); } .pnode.next .pnum { background: var(--acc); color: var(--bg); }
+.pnode p { margin: var(--s1) 0 0; font-size: var(--t-sm); color: var(--dim); font-style: italic; }
+.pfx { list-style: none; margin: var(--s2) 0 0; padding: 0; font-size: var(--t-sm); }
+.pfx li { padding-left: 12px; position: relative; } .pfx li::before { content: "·"; position: absolute; left: 2px; color: var(--acc); }
+.pnf { margin-top: var(--s2); display: flex; align-items: center; } .pnf .chip.good { color: var(--good); }
+.pathhead { display: flex; align-items: baseline; gap: var(--s5); flex-wrap: wrap; }
+.pathhead .stline { margin: 0; } .pathhead p { margin: 0; flex: 1; min-width: 240px; }
+/* origin abilities on a person card: icon only */
+#game .nverbs .btn.abl { width: 28px; padding: 0; justify-content: center; color: var(--acc); }

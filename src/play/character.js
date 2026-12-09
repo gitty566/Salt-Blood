@@ -6,6 +6,7 @@ import { moonPhase } from "../core/clock.js";
 import { mods as modsCache, invalidateMods } from "../core/mods.js";
 import { F, N, D, today, alive, npcs, friendly, hostile, facName } from "../sim/util.js";
 import { relate, relOf } from "../sim/relations.js";
+import { boughtNodes } from "./paths.js";
 
 export const P = (ctx) => ctx.S.player;
 
@@ -88,6 +89,8 @@ export function createCharacter(ctx, opts) {
     rk: { kind: 0, hunter: 0 }, facJoined: null, facWork: 0, heat: 0,
     edu: bg.edu ?? 1, eduProg: 0, job: null, cases: {}, board: [], havens: {}, car: null,
     beyond: null, threatLore: {}, arcs: {}, spouse: null, children: [], gen: opts.gen || 1,
+    // origins: paths walked, points to spend, ability cooldowns, ongoing bonds
+    paths: {}, pathPoints: 0, abil: {}, bonds: {},
   };
   for (const k in bg.skills || {}) p.skills[k] = (p.skills[k] || 0) + bg.skills[k];
   for (const f of bg.flags || []) p.flags[f] = true;
@@ -144,6 +147,7 @@ function sources(ctx) {
     const it = data.ITEMS[p.eq[slot]];
     if (it) out.push({ mods: it.mods, def: it.def, resist: it.resist, flags: it.flags });
   }
+  out.push(...boughtNodes(ctx));
   return out;
 }
 export const pmods = (ctx) => modsCache(ctx, sources);
@@ -165,10 +169,12 @@ export function stat(ctx, k) {
 }
 export const skill = (ctx, k) => (P(ctx).skills[k] || 0) + (pmods(ctx).skills[k] || 0);
 export const maxHP = (ctx) => Math.round(kit(ctx).hp + stat(ctx, "end") * 4 + (P(ctx).lvl - 1) * 7 + pmods(ctx).hp);
-export const maxPower = (ctx) => kit(ctx).meters.power.max;
+export const maxPower = (ctx) => kit(ctx).meters.power.max + pmods(ctx).meter.powerMax;
 
 /** d20 + stat + 2*skill + bonus vs dc */
 export function check(ctx, { stat: s, skill: sk, dc = 12, bonus = 0 }) {
+  const f = P(ctx).flags;
+  if (f.checkBonus) { bonus += f.checkBonus; delete f.checkBonus; } // a path or ability tilted the odds
   const b = (s ? stat(ctx, s) : 0) + (sk ? skill(ctx, sk) * 2 : 0) + bonus;
   return ctx.rng.check(b, dc);
 }
@@ -182,7 +188,29 @@ export function odds(ctx, { stat: s, skill: sk, dc = 12, bonus = 0 }) {
 export function powersOf(ctx) {
   const p = P(ctx);
   const fromTraits = [p.fate, ...p.traits].flatMap((t) => ctx.data.TRAITS[t]?.powers || []);
-  return [...kit(ctx).powers.filter((x) => x.lvl <= p.lvl), ...fromTraits];
+  const nodes = boughtNodes(ctx);
+  const list = [...kit(ctx).powers.filter((x) => x.lvl <= p.lvl), ...nodes.filter((n) => n.grant).map((n) => n.grant), ...fromTraits];
+  const ups = nodes.filter((n) => n.upgrade);
+  if (!ups.length) return list;
+  // a Crossing walking a parent's path learns the parent powers that path strengthens
+  for (const n of ups) {
+    if (list.some((x) => x.id === n.upgrade.power)) continue;
+    const src = Object.values(ctx.data.KITS).flatMap((K) => [...K.powers, ...Object.values(K.lineages).flatMap((L) => L.powers || [])]).find((x) => x.id === n.upgrade.power);
+    if (src) list.push(src);
+  }
+  // path upgrades: stronger, cheaper, or with an extra effect
+  return list.map((x) => {
+    const mine = ups.filter((n) => n.upgrade.power === x.id);
+    if (!mine.length) return x;
+    const y = { ...x, fx: { ...(x.fx || {}) }, up: mine.length };
+    for (const { upgrade: u } of mine) {
+      if (u.pow) y.pow = Math.round(((y.pow || 0) + u.pow) * 100) / 100;
+      if (u.cost) y.cost = Math.max(0, y.cost + u.cost);
+      if (u.fx) Object.assign(y.fx, u.fx);
+      if (u.loud !== undefined) y.loud = u.loud;
+    }
+    return y;
+  });
 }
 
 /** damage multiplier the player takes from a damage type */
@@ -201,6 +229,7 @@ export const playerTags = (ctx) => kit(ctx).tags;
 export function meter(ctx, k, v) {
   const p = P(ctx);
   const max = k === "power" ? maxPower(ctx) : 100;
+  if (k === "moral" && v < 0 && (p.flags.switchOff || 0) >= today(ctx)) v = 0; // the switch is off: nothing reaches the conscience
   const before = p.m[k];
   p.m[k] = clamp(Math.round((p.m[k] + v) * 10) / 10, 0, max);
   if (p.m[k] !== before) ctx.bus.emit("meter", { k, v: p.m[k], d: p.m[k] - before });
@@ -218,9 +247,10 @@ export function gainXP(ctx, n) {
   const before = powersOf(ctx).map((x) => x.id);
   while (p.xp >= ctx.data.LEVEL_XP(p.lvl)) {
     p.xp -= ctx.data.LEVEL_XP(p.lvl);
-    p.lvl++; p.points++;
+    p.lvl++; p.pathPoints++;
+    if (p.lvl % 2 === 0) p.points++; // attributes every other level; paths every level
     p.hp = maxHP(ctx);
-    journal(ctx, `You reach level ${p.lvl}. You have a point to spend.`, "good");
+    journal(ctx, `You reach level ${p.lvl}. A path point to spend${p.lvl % 2 === 0 ? ", and an attribute point" : ""}.`, "good");
     ctx.bus.emit("level", p.lvl);
   }
   for (const x of powersOf(ctx)) if (!before.includes(x.id)) journal(ctx, `New power: ${x.n}.`, "good");

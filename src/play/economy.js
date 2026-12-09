@@ -144,6 +144,7 @@ export function upgradeCar(ctx, k) {
 /** the one travel-cost rule */
 export function travelCost(ctx) {
   const car = P(ctx).car;
+  if ((P(ctx).flags.freeTravel || 0) >= today(ctx)) return 0; // wings, or something like them
   return ctx.data.TRAVEL_COST[car ? 1 + (car.upg.engine || 0) : 0];
 }
 export const travelSlots = (ctx) => (P(ctx).car ? 4 - Math.min(2, P(ctx).car.upg.engine || 0) : 5);
