@@ -1,0 +1,17 @@
+{
+  "name": "salt-and-blood",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Salt & Blood: a supernatural life RPG in a living, simulated world.",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --watch",
+    "test": "node --test && node tools/check-originality.mjs --quiet",
+    "sim": "node tools/sim-lab.mjs",
+    "lint:canon": "node tools/check-originality.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

@@ -1,0 +1,31 @@
+// Seeded faction leaders and iconic NPCs (lore bible §11). Each is simulated
+// like any other NPC: they have goals, can be deposed, and can die.
+
+export const LEADERS = [
+  { name: "Dez Arceneaux", fac: "freeblood", city: "marrow", district: "quarter", lineage: "vampire.sired", age: 32, trueAge: 121, sex: "m", note: "King of the Quarter. Charismatic, and wants Garden Row." },
+  { name: "Aurelie Vesper", fac: "concordat", city: "marrow", district: "garden", lineage: "vampire.velvet", age: 40, trueAge: 312, sex: "f", note: "Warden of the Night. Ancient grace, and she plays everyone." },
+  { name: "Celestine Oriel", fac: "covens", city: "marrow", district: "sixsaints", lineage: "practitioner.hearthcraft", age: 84, sex: "f", note: "Regent of the Seven Covens. Dying, with three heirs." },
+  { name: "Josette Fontenot", fac: "moonbound", city: "marrow", district: "bayou", lineage: "werewolf.moonborn", age: 61, sex: "f", note: "Mother of Sablecrest. Wants the bayou purged of vampires." },
+  { name: "Theodric Voss", fac: "assembly", city: "greywater", district: "exchange", lineage: "practitioner.wardwright", age: 57, trueAge: 143, sex: "m", note: "Senior Warden. Accused of breaking an Edict, and possibly framed." },
+  { name: "Itzal of the Long Night", fac: "throne", city: "greywater", district: "undertown", lineage: "vampire.maskborne", age: 45, trueAge: 680, sex: "m", note: "The Sovereign's envoy, all manners." },
+  { name: "Vittorio Marchetti", fac: "marchetti", city: "greywater", district: "loop", lineage: "mortal.investigator", age: 71, sex: "m", note: "Old, tired, and a signatory of the Accords." },
+  { name: "Kuroda Hideaki", fac: "kuroda", city: "greywater", district: "lakeshore", lineage: "spiritkin.fox", age: 66, trueAge: 590, sex: "m", note: "Seven tails. Plays go with the Archive's Keeper." },
+  { name: "Imogen Saye", fac: "meridian", city: "greywater", district: "campus", lineage: "practitioner.paradigm", age: 49, sex: "f", note: "Director. Brilliant, and certain she is saving the world." },
+  { name: "Leland Pike", fac: "hpc", city: "greywater", district: "loop", lineage: "infernal.cambion", age: 58, trueAge: 204, sex: "m", note: "CEO. Gracious, and not entirely a person anymore." },
+  { name: "Margo Lindqvist", fac: "lantern", city: "greywater", district: "northfield", lineage: "mortal.scholar", age: 63, sex: "f", note: "Keeper of the Archive. A former field agent with one eye." },
+  { name: "Constance Hollister", fac: "families", city: "ashgrove", district: "square", lineage: "mortal.investigator", age: 58, sex: "f", note: "Runs the town, and keeps a ledger of the dead." },
+  { name: "Ambrose Pryor", fac: "hallowmere", city: "ashgrove", district: "school", lineage: "practitioner.rootsworn", age: 51, sex: "m", note: "The new headmaster. Kind, and hiding something about the Pit." },
+  { name: "Everett Varnell", fac: "concordat", city: "ashgrove", district: "estates", lineage: "vampire.sired", age: 27, trueAge: 189, sex: "m", note: "The town's oldest secret." },
+  { name: "Wren Ashby", fac: "moonbound", city: "ashgrove", district: "preserve", lineage: "werewolf.bitten", age: 17, sex: "f", note: "Greenwatch's Rising Alpha. The Heartwood chose her." },
+  { name: "Ruth Cooper", fac: "roadhouse", city: "carrow", district: "strip", lineage: "mortal.hunter", age: 66, sex: "f", note: "Owns the roadhouse, and knows every hunter's debts." },
+  { name: "Mallegrin", fac: "deep", city: "carrow", district: "crossroads", lineage: "infernal.broker", age: 35, sex: "m", note: "A new crossroads Broker. Cheap, and suspicious for it." },
+  { name: "Yuri Volkov", fac: "volkov", city: "carrow", district: "main", lineage: "werewolf.bitten", age: 52, sex: "m", note: "Alpha and pakhan. Respects strength." },
+  { name: "Tucker \"Saint\" Voss", fac: "ironwraiths", city: "carrow", district: "strip", lineage: "werewolf.ragekin", age: 49, sex: "m", note: "President of the Iron Wraiths, and Theodric Voss's estranged brother." },
+  { name: "Lady Isaura", fac: "hoarfrost", city: "greywater", district: "lakeshore", lineage: "fae.hoarfrost", age: 30, trueAge: 900, sex: "f", note: "The Lady of the Hoarfrost Court, walking the Waking World." },
+  { name: "Lady Thessaly", fac: "ember", city: "marrow", district: "bayou", lineage: "fae.ember", age: 28, trueAge: 700, sex: "f", note: "The Lady of the Ember Court." },
+  { name: "Merrael", fac: "choir", city: "carrow", district: "woods", lineage: "celestial.host", age: 40, sex: "m", note: "A Principality who interprets the old orders, and is recruiting." },
+  { name: "Gaspard Mallory", fac: "coinbound", city: "greywater", district: "undertown", lineage: "infernal.coinbound", age: 60, trueAge: 410, sex: "m", note: "The oldest bearer. Vashtor speaks through him." },
+  { name: "Tsao Mei-Lin", fac: "lotus", city: "marrow", district: "docks", lineage: "mortal.investigator", age: 55, sex: "f", note: "Mountain Master of the Golden Lotus." },
+  { name: "Cyprien Saldaña", fac: "saldana", city: "marrow", district: "docks", lineage: "mortal.hunter", age: 44, sex: "m", note: "The elder brother, and the one who first dried vampire blood into Red." },
+  { name: "Seraphine Corvane", fac: "eldest", city: "marrow", district: "garden", lineage: "vampire.gravebound", age: 35, trueAge: 2900, sex: "f", note: "One of the Firstborn. Officially, she does not exist." },
+];
