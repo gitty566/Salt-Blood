@@ -1,3 +1,5 @@
 node_modules/
-dist/
+# build output, except the playable single-file game
+dist/*
+!dist/Salt & Blood.html
 *.log
